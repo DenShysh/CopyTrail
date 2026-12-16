@@ -73,6 +73,7 @@ namespace Pasteboard
         public PasteboardApp()
         {
             Settings = new Settings(Store.Dir);
+            L.Init(Settings.Str("Language", "auto"));
             Store.MaxItems = Math.Max(20, Settings.Int("MaxItems", 500));
             Store.Load();
 
@@ -88,22 +89,31 @@ namespace Pasteboard
             catch { icon = SystemIcons.Application; }
 
             var menu = Theme.NewMenu();
-            menu.Items.Add(Theme.Item("Відкрити", Theme.GClipboard, (s, e) => ShowPopup(Cursor.Position)));
-            pauseItem = Theme.Item("Пауза запису", Theme.GPause, (s, e) => { Paused = !Paused; pauseItem.Checked = Paused; UpdateTrayText(); });
+            menu.Items.Add(Theme.Item(L.T("Відкрити", "Open"), Theme.GClipboard, (s, e) => ShowPopup(Cursor.Position)));
+            pauseItem = Theme.Item(L.T("Пауза запису", "Pause recording"), Theme.GPause, (s, e) => { Paused = !Paused; pauseItem.Checked = Paused; UpdateTrayText(); });
             menu.Items.Add(pauseItem);
-            autostartItem = Theme.Item("Запускати з Windows", Theme.GPower, (s, e) => ToggleAutostart());
+            autostartItem = Theme.Item(L.T("Запускати з Windows", "Start with Windows"), Theme.GPower, (s, e) => ToggleAutostart());
             autostartItem.Checked = AutostartEnabled();
             menu.Items.Add(autostartItem);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(Theme.Item("Відкрити теку з даними", Theme.GFolder, (s, e) => Process.Start("explorer.exe", "\"" + Store.Dir + "\"")));
-            menu.Items.Add(Theme.Item("Очистити історію…", Theme.GDelete, (s, e) =>
+            menu.Items.Add(Theme.Item(L.T("Відкрити теку з даними", "Open data folder"), Theme.GFolder, (s, e) => Process.Start("explorer.exe", "\"" + Store.Dir + "\"")));
+            menu.Items.Add(Theme.Item(L.T("Очистити історію…", "Clear history…"), Theme.GDelete, (s, e) =>
             {
-                if (MessageBox.Show("Видалити всю історію?", "Pasteboard",
+                if (MessageBox.Show(L.T("Видалити всю історію?", "Delete the whole history?"), "Pasteboard",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Store.ClearHistory();
             }, Theme.Danger));
+            var lang = Theme.Item("Мова / Language", Theme.GGlobe, null);
+            foreach (var opt in new[] { ("auto", L.T("Як у Windows", "Same as Windows")), ("uk", "Українська"), ("en", "English") })
+            {
+                var code = opt.Item1;
+                var it = new ToolStripMenuItem(opt.Item2) { Checked = L.Setting == code };
+                it.Click += (s, e) => SetLanguage(code);
+                lang.DropDownItems.Add(it);
+            }
+            menu.Items.Add(lang);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(Theme.Item("Вихід", Theme.GClose, (s, e) => ExitThread()));
+            menu.Items.Add(Theme.Item(L.T("Вихід", "Exit"), Theme.GClose, (s, e) => ExitThread()));
 
             tray = new NotifyIcon { Icon = icon, ContextMenuStrip = menu, Visible = true };
             updateTimer = new System.Windows.Forms.Timer { Interval = 3000 };
@@ -114,9 +124,20 @@ namespace Pasteboard
             UpdateTrayText();
         }
 
+        /// <summary>Saves the language and restarts Pasteboard so every window is rebuilt in it.</summary>
+        void SetLanguage(string code)
+        {
+            if (code == L.Setting) return;
+            Settings.SetStr("Language", code);
+            Settings.Save();
+            string exe = Application.ExecutablePath;
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 2 127.0.0.1 >nul & start \"\" \"{exe}\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
+            ExitThread();
+        }
+
         void UpdateTrayText()
         {
-            tray.Text = Paused ? "Pasteboard — пауза" : "Pasteboard — затисни колесо миші на 1 с";
+            tray.Text = Paused ? L.T("Pasteboard — пауза", "Pasteboard — paused") : L.T("Pasteboard — затисни колесо миші на 1 с", "Pasteboard — hold the mouse wheel for 1 s");
         }
 
         public void ShowPopup(Point at) => popup.ShowAt(at);
@@ -335,7 +356,7 @@ namespace Pasteboard
             }
             catch (Exception ex)
             {
-                tray.ShowBalloonTip(3000, "Pasteboard", "Не вдалося скопіювати: " + ex.Message, ToolTipIcon.Warning);
+                tray.ShowBalloonTip(3000, "Pasteboard", L.T("Не вдалося скопіювати: ", "Could not copy: ") + ex.Message, ToolTipIcon.Warning);
                 return false;
             }
         }
@@ -375,7 +396,7 @@ namespace Pasteboard
             }
             catch (Exception ex)
             {
-                tray.ShowBalloonTip(3000, "Pasteboard", "Не вдалося скопіювати: " + ex.Message, ToolTipIcon.Warning);
+                tray.ShowBalloonTip(3000, "Pasteboard", L.T("Не вдалося скопіювати: ", "Could not copy: ") + ex.Message, ToolTipIcon.Warning);
                 return false;
             }
         }

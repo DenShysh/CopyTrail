@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !define APP      "Pasteboard"
-!define VERSION  "1.2.0"
+!define VERSION  "1.3.0"
 !define EXE      "Pasteboard.exe"
 !define UNINST   "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pasteboard"
 !define RUNKEY   "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -27,7 +27,7 @@ VIAddVersionKey "LegalCopyright" "${APP}"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Запустити Pasteboard"
+!define MUI_FINISHPAGE_RUN_TEXT "$(RunText)"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -36,7 +36,18 @@ VIAddVersionKey "LegalCopyright" "${APP}"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; English first = fallback; Ukrainian Windows gets Ukrainian automatically
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Ukrainian"
+
+LangString RunText ${LANG_ENGLISH} "Run Pasteboard"
+LangString RunText ${LANG_UKRAINIAN} "Запустити Pasteboard"
+LangString SecAuto ${LANG_ENGLISH} "Start with Windows"
+LangString SecAuto ${LANG_UKRAINIAN} "Запускати разом з Windows"
+LangString SecDesk ${LANG_ENGLISH} "Desktop shortcut"
+LangString SecDesk ${LANG_UKRAINIAN} "Ярлик на робочому столі"
+LangString DelHist ${LANG_ENGLISH} "Also delete the clipboard history (%LOCALAPPDATA%\Pasteboard)?"
+LangString DelHist ${LANG_UKRAINIAN} "Видалити також історію буфера (%LOCALAPPDATA%\Pasteboard)?"
 
 Function .onInit
   ; close a running copy so the exe can be replaced (history in %LOCALAPPDATA%\Pasteboard is kept)
@@ -63,11 +74,11 @@ Section "Pasteboard" SecMain
   WriteRegDWORD HKCU "${UNINST}" "NoRepair" 1
 SectionEnd
 
-Section "Запускати разом з Windows" SecAutostart
+Section "$(SecAuto)" SecAutostart
   WriteRegStr HKCU "${RUNKEY}" "${APP}" '"$INSTDIR\${EXE}"'
 SectionEnd
 
-Section /o "Ярлик на робочому столі" SecDesktop
+Section /o "$(SecDesk)" SecDesktop
   CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
 SectionEnd
 
@@ -83,7 +94,7 @@ Section "Uninstall"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegValue HKCU "${RUNKEY}" "${APP}"
   DeleteRegKey HKCU "${UNINST}"
-  MessageBox MB_YESNO|MB_ICONQUESTION "Видалити також історію буфера (%LOCALAPPDATA%\Pasteboard)?" /SD IDNO IDNO keep
+  MessageBox MB_YESNO|MB_ICONQUESTION "$(DelHist)" /SD IDNO IDNO keep
     RMDir /r "$LOCALAPPDATA\Pasteboard"
   keep:
 SectionEnd

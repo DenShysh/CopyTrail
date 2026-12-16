@@ -35,7 +35,7 @@ namespace Pasteboard
         int tipIndex = -1, hoverIndex = -1;
         bool closeHover, searchIconHover, sortHover;
         bool newestFirst;
-        string SortText => newestFirst ? "нові вгорі" : "нові внизу";
+        string SortText => newestFirst ? L.T("нові вгорі", "newest on top") : L.T("нові внизу", "newest at bottom");
         int Edge => (int)(6 * s);
 
         public PopupForm(PasteboardApp app)
@@ -165,7 +165,7 @@ namespace Pasteboard
             search.GotFocus += (o, e) => searchBar.Invalidate();
             search.LostFocus += (o, e) => searchBar.Invalidate();
             search.HandleCreated += (o, e) =>
-                Native.SendMessage(search.Handle, Native.EM_SETCUEBANNER, (IntPtr)1, "Пошук від 2 символів");
+                Native.SendMessage(search.Handle, Native.EM_SETCUEBANNER, (IntPtr)1, L.T("Пошук від 2 символів", "Search (2+ characters)"));
 
             // dock order: Fill first, then edges (last added docks first)
             Controls.Add(list);
@@ -266,8 +266,8 @@ namespace Pasteboard
         Rectangle SortRect()
         {
             int gw = (int)(14 * s);
-            int tw = Math.Max(TextRenderer.MeasureText("нові вгорі", metaFont, Size.Empty, TextFormatFlags.NoPadding).Width,
-                              TextRenderer.MeasureText("нові внизу", metaFont, Size.Empty, TextFormatFlags.NoPadding).Width);
+            int tw = Math.Max(TextRenderer.MeasureText(L.T("нові вгорі", "newest on top"), metaFont, Size.Empty, TextFormatFlags.NoPadding).Width,
+                              TextRenderer.MeasureText(L.T("нові внизу", "newest at bottom"), metaFont, Size.Empty, TextFormatFlags.NoPadding).Width);
             int w = (int)(7 * s) + gw + (int)(3 * s) + tw + SortPadR;
             int h = (int)(22 * s);
             // the label's last letter lines up with the end of the time text in the rows
@@ -300,9 +300,9 @@ namespace Pasteboard
             x += titleSize.Width + (int)(4 * s);
 
             string q = search.Text.Trim();
-            string count = q.Length >= MinQuery ? $"знайдено {view.Count} з {app.Store.History.Count}" : $"{app.Store.History.Count}";
-            if (list.IsMulti) count = $"виділено {list.SelectedIndices.Count} · Ctrl+C копіює разом";
-            if (app.Paused) count = "пауза · " + count;
+            string count = q.Length >= MinQuery ? L.T($"знайдено {view.Count} з {app.Store.History.Count}", $"found {view.Count} of {app.Store.History.Count}") : $"{app.Store.History.Count}";
+            if (list.IsMulti) count = L.T($"виділено {list.SelectedIndices.Count} · Ctrl+C копіює разом", $"{list.SelectedIndices.Count} selected · Ctrl+C copies together");
+            if (app.Paused) count = L.T("пауза · ", "paused · ") + count;
             var cs = TextRenderer.MeasureText(count, metaFont);
             TextRenderer.DrawText(g, count, metaFont, new Point(x, (header.Height - cs.Height) / 2 + 1), Theme.Secondary);
 
@@ -508,38 +508,38 @@ namespace Pasteboard
             if (list.IsMulti)
             {
                 int n = list.SelectedIndices.Count;
-                var cm = Theme.Item($"Копіювати разом ({n})", Theme.GCopy, (o, e) => CopySelectedAndClose());
+                var cm = Theme.Item(L.T($"Копіювати разом ({n})", $"Copy together ({n})"), Theme.GCopy, (o, e) => CopySelectedAndClose());
                 cm.ShortcutKeyDisplayString = "Ctrl+C";
                 itemMenu.Items.Add(cm);
-                var pm = Theme.Item("Разом як звичайний текст", Theme.GText, (o, e) => CopySelectedAndClose(true));
+                var pm = Theme.Item(L.T("Разом як звичайний текст", "Together as plain text"), Theme.GText, (o, e) => CopySelectedAndClose(true));
                 pm.ShortcutKeyDisplayString = "Ctrl+Shift+C";
                 itemMenu.Items.Add(pm);
                 itemMenu.Items.Add(new ToolStripSeparator());
-                var dm = Theme.Item($"Видалити ({n})", Theme.GDelete, (o, e) => DeleteSelected(), Theme.Danger);
+                var dm = Theme.Item(L.T($"Видалити ({n})", $"Delete ({n})"), Theme.GDelete, (o, e) => DeleteSelected(), Theme.Danger);
                 dm.ShortcutKeyDisplayString = "Del";
                 itemMenu.Items.Add(dm);
                 return;
             }
             var c = Selected;
             if (c == null) return;
-            var copy = Theme.Item("Копіювати", Theme.GCopy, (o, e) => CopySelectedAndClose());
+            var copy = Theme.Item(L.T("Копіювати", "Copy"), Theme.GCopy, (o, e) => CopySelectedAndClose());
             copy.ShortcutKeyDisplayString = "Enter";
             itemMenu.Items.Add(copy);
             if (c.Kind == ClipKind.Text && c.HasFormatting)
             {
-                var plain = Theme.Item("Копіювати як звичайний текст", Theme.GText, (o, e) => CopySelectedAndClose(true));
+                var plain = Theme.Item(L.T("Копіювати як звичайний текст", "Copy as plain text"), Theme.GText, (o, e) => CopySelectedAndClose(true));
                 plain.ShortcutKeyDisplayString = "Ctrl+Shift+C";
                 itemMenu.Items.Add(plain);
             }
             if (!string.IsNullOrEmpty(c.Url))
             {
-                itemMenu.Items.Add(Theme.Item("Відкрити посилання", Theme.GGlobe, (o, e) => app.OpenSource(c)));
-                itemMenu.Items.Add(Theme.Item("Копіювати посилання", Theme.GLink, (o, e) => { app.CopyToClipboard(new Clip { Kind = ClipKind.Text, Text = c.Url }); HideNow(); }));
+                itemMenu.Items.Add(Theme.Item(L.T("Відкрити посилання", "Open link"), Theme.GGlobe, (o, e) => app.OpenSource(c)));
+                itemMenu.Items.Add(Theme.Item(L.T("Копіювати посилання", "Copy link"), Theme.GLink, (o, e) => { app.CopyToClipboard(new Clip { Kind = ClipKind.Text, Text = c.Url }); HideNow(); }));
             }
             else if (c.Kind != ClipKind.Text)
-                itemMenu.Items.Add(Theme.Item("Показати в провіднику", Theme.GFolder, (o, e) => app.OpenSource(c)));
+                itemMenu.Items.Add(Theme.Item(L.T("Показати в провіднику", "Show in Explorer"), Theme.GFolder, (o, e) => app.OpenSource(c)));
             itemMenu.Items.Add(new ToolStripSeparator());
-            var del = Theme.Item("Видалити", Theme.GDelete, (o, e) => DeleteSelected(), Theme.Danger);
+            var del = Theme.Item(L.T("Видалити", "Delete"), Theme.GDelete, (o, e) => DeleteSelected(), Theme.Danger);
             del.ShortcutKeyDisplayString = "Del";
             itemMenu.Items.Add(del);
         }
@@ -656,7 +656,7 @@ namespace Pasteboard
                 if (pencilIndex >= 0 && pencilIndex < view.Count) list.Invalidate(list.ItemRect(pencilIndex));
                 tipIndex = -2; // force tooltip refresh
             }
-            if (ph) { if (tipIndex != -3) { tipIndex = -3; tip.SetToolTip(list, "Редагувати  (F2)"); } return; }
+            if (ph) { if (tipIndex != -3) { tipIndex = -3; tip.SetToolTip(list, L.T("Редагувати  (F2)", "Edit  (F2)")); } return; }
             if (i == tipIndex) return;
             tipIndex = i;
             if (i < 0 || i >= view.Count) { tip.SetToolTip(list, null); return; }
@@ -668,7 +668,7 @@ namespace Pasteboard
             tip.SetToolTip(list, t);
         }
 
-        static readonly System.Globalization.CultureInfo Uk = new System.Globalization.CultureInfo("uk-UA");
+        static System.Globalization.CultureInfo Uk => L.Culture;
         Font headerFont;
 
         Font timeFont;
@@ -678,15 +678,15 @@ namespace Pasteboard
         {
             var d = DateTime.Now - t;
             if (d.TotalSeconds < 0 || d.TotalMinutes >= 60) return null;
-            if (d.TotalMinutes < 1) return "щойно";
-            return $"{(int)d.TotalMinutes} хв тому";
+            if (d.TotalMinutes < 1) return L.T("щойно", "just now");
+            return L.T($"{(int)d.TotalMinutes} хв тому", $"{(int)d.TotalMinutes} min ago");
         }
 
         static string DayTitle(DateTime d)
         {
             var today = DateTime.Today;
-            if (d == today) return "Сьогодні";
-            if (d == today.AddDays(-1)) return "Вчора";
+            if (d == today) return L.T("Сьогодні", "Today");
+            if (d == today.AddDays(-1)) return L.T("Вчора", "Yesterday");
             return d.ToString(d.Year == today.Year ? "d MMMM" : "d MMMM yyyy", Uk);
         }
 
@@ -769,9 +769,9 @@ namespace Pasteboard
                 x += tile + (int)(10 * s);
             }
 
-            // time column on the right: clock time + "N хв тому" for the last hour
+            // time column on the right: clock time + L.T("N хв тому", "N min ago") for the last hour
             if (timeFont == null) timeFont = Theme.Ui(10f, FontStyle.Bold);
-            int timeColW = Math.Max(TextRenderer.MeasureText("00:00", timeFont).Width, TextRenderer.MeasureText("59 хв тому", metaFont).Width);
+            int timeColW = Math.Max(TextRenderer.MeasureText("00:00", timeFont).Width, TextRenderer.MeasureText(L.T("59 хв тому", "59 min ago"), metaFont).Width);
             int timeX = (int)card.Right - (int)(10 * s) - timeColW;
             int w = timeX - x - (int)(10 * s);
             int lineH = textFont.Height, metaH = metaFont.Height;

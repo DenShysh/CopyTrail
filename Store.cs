@@ -33,6 +33,7 @@ namespace Pasteboard
             {
                 if (Preview != null) return Preview;
                 string t = Text ?? "";
+                if (Kind == ClipKind.Image && L.En && t.StartsWith("Зображення ")) return Preview = "Image " + t.Substring(11);
                 if (t.Length > 400) t = t.Substring(0, 400);
                 var chars = new char[t.Length];
                 int n = 0; bool ws = false;
@@ -52,7 +53,7 @@ namespace Pasteboard
             get
             {
                 if (!string.IsNullOrEmpty(Url)) return Url;
-                if (Kind == ClipKind.Files) return string.IsNullOrEmpty(App) ? "файли" : App;
+                if (Kind == ClipKind.Files) return string.IsNullOrEmpty(App) ? L.T("файли", "files") : App;
                 if (string.IsNullOrEmpty(App)) return Title;
                 if (string.IsNullOrEmpty(Title)) return App;
                 // window titles usually already contain the app name ("Claude", "… - Google Chrome")
@@ -273,6 +274,8 @@ namespace Pasteboard
 
         public int Int(string key, int def) => v.TryGetValue(key, out var s) && int.TryParse(s, out int r) ? r : def;
         public void Set(string key, int val) { v[key] = val.ToString(); }
+        public string Str(string key, string def) => v.TryGetValue(key, out var s) ? s : def;
+        public void SetStr(string key, string val) { v[key] = val; }
 
         public void Save()
         {

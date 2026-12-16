@@ -32,7 +32,7 @@ namespace Pasteboard
             this.onCopy = onCopy;
             s = scale;
             hadFormatting = !string.IsNullOrEmpty(clip.Html);
-            Text = "Редагування — Pasteboard";
+            Text = L.T("Редагування — Pasteboard", "Edit — Pasteboard");
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
@@ -68,11 +68,11 @@ namespace Pasteboard
             // ---------- text tools (right side of the header) ----------
             var tools = new[]
             {
-                new ToolPill(s, "Розкладка", "Виправити розкладку (латиниця ↔ кирилиця): Ghbdsn → Привіт  (Ctrl+Shift+X)" +
-                    (Maps.TargetName != "" ? "\nКирилиця за розкладкою Windows: " + Maps.TargetName : ""), () => Transform("layout"), "\uE765"),
-                new ToolPill(s, "АБВ", "ВЕЛИКІ ЛІТЕРИ  (Ctrl+Shift+U)", () => Transform("upper")),
-                new ToolPill(s, "абв", "малі літери  (Ctrl+Shift+L)", () => Transform("lower")),
-                new ToolPill(s, "Абв", "Як у реченні  (Ctrl+Shift+S)", () => Transform("sentence")),
+                new ToolPill(s, L.T("Розкладка", "Layout"), L.T("Виправити розкладку (латиниця ↔ кирилиця): Ghbdsn → Привіт  (Ctrl+Shift+X)", "Fix keyboard layout (Latin ↔ Cyrillic): Ghbdsn → Привіт  (Ctrl+Shift+X)") +
+                    (Maps.TargetName != "" ? L.T("\nКирилиця за розкладкою Windows: ", "\nCyrillic from Windows layout: ") + Maps.TargetName : ""), () => Transform("layout"), "\uE765"),
+                new ToolPill(s, "АБВ", L.T("ВЕЛИКІ ЛІТЕРИ  (Ctrl+Shift+U)", "UPPERCASE  (Ctrl+Shift+U)"), () => Transform("upper")),
+                new ToolPill(s, "абв", L.T("малі літери  (Ctrl+Shift+L)", "lowercase  (Ctrl+Shift+L)"), () => Transform("lower")),
+                new ToolPill(s, "Абв", L.T("Як у реченні  (Ctrl+Shift+S)", "Sentence case  (Ctrl+Shift+S)"), () => Transform("sentence")),
             };
             foreach (var t in tools) header.Controls.Add(t);
             header.Resize += (o, e) =>
@@ -126,10 +126,10 @@ namespace Pasteboard
             bottom.Paint += (o, e) =>
             {
                 var r = new Rectangle((int)(6 * s), 0, bottom.Width - copyBtn.Width - (int)(20 * s), bottom.Height);
-                TextRenderer.DrawText(e.Graphics, status ?? "Ctrl+C — копіювати виділене або весь текст  ·  Esc — закрити", hintFont, r, status != null ? Theme.Danger : Theme.Secondary,
+                TextRenderer.DrawText(e.Graphics, status ?? L.T("Ctrl+C — копіювати виділене або весь текст  ·  Esc — закрити", "Ctrl+C — copy selection or all text  ·  Esc — close"), hintFont, r, status != null ? Theme.Danger : Theme.Secondary,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             };
-            copyBtn = new GlassButton(s, Theme.GCopy) { Text = "Копіювати", Size = new Size((int)(128 * s), (int)(34 * s)) };
+            copyBtn = new GlassButton(s, Theme.GCopy) { Text = L.T("Копіювати", "Copy"), Size = new Size((int)(128 * s), (int)(34 * s)) };
             copyBtn.Click += (o, e) => DoCopy();
             bottom.Controls.Add(copyBtn);
             bottom.Resize += (o, e) => copyBtn.Location = new Point(bottom.Width - copyBtn.Width - (int)(4 * s), (bottom.Height - copyBtn.Height) / 2);
@@ -279,7 +279,7 @@ function pbRun(mode) {
             string r;
             try { r = web.Document?.InvokeScript("pbRun", new object[] { mode }) as string; web.Document?.Body?.Focus(); }
             catch (Exception ex) { r = "ERR " + ex.Message; }
-            if (r != "ok") ShowStatus(r == null ? "Інструменти тексту не завантажились у редакторі" : r);
+            if (r != "ok") ShowStatus(r == null ? L.T("Інструменти тексту не завантажились у редакторі", "Text tools failed to load in the editor") : r);
         }
 
         string status;
@@ -517,8 +517,8 @@ function pbRun(mode) {
                 g.FillPath(br, path);
             Theme.DrawGlyph(g, Theme.GEdit, iconSmall, tr, Color.White);
             x = tr.Right + (int)(8 * s);
-            var ts = TextRenderer.MeasureText("Редагування", titleFont);
-            TextRenderer.DrawText(g, "Редагування", titleFont, new Point(x, (header.Height - ts.Height) / 2), Theme.Label);
+            var ts = TextRenderer.MeasureText(L.T("Редагування", "Edit"), titleFont);
+            TextRenderer.DrawText(g, L.T("Редагування", "Edit"), titleFont, new Point(x, (header.Height - ts.Height) / 2), Theme.Label);
 
             var cr = CloseRect();
             if (closeHover)
