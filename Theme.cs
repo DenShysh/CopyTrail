@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace Pasteboard
+{
+    /// <summary>Light "frosted glass" palette, Apple-like colors, and Windows' built-in line icon font.</summary>
+    static class Theme
+    {
+        // surfaces
+        public static readonly Color GlassTop = Color.FromArgb(244, 247, 252);
+        public static readonly Color GlassBottom = Color.FromArgb(232, 238, 247);
+        public static readonly Color Surface = Color.FromArgb(238, 242, 249);
+        public static readonly Color Card = Color.FromArgb(255, 255, 255);
+        public static readonly Color CardHover = Color.FromArgb(248, 250, 254);
+        public static readonly Color Hairline = Color.FromArgb(214, 222, 234);
+        public static readonly Color Rim = Color.FromArgb(200, 212, 230);
+        // text
+        public static readonly Color Label = Color.FromArgb(28, 28, 30);
+        public static readonly Color Secondary = Color.FromArgb(128, 131, 140);
+        public static readonly Color Accent = Color.FromArgb(10, 132, 255);
+        public static readonly Color AccentSoft = Color.FromArgb(222, 236, 255);
+        public static readonly Color Danger = Color.FromArgb(255, 69, 58);
+
+        public static readonly string UiFamily = Pick("Segoe UI Variable Text", "Segoe UI");
+        public static readonly string HandFamily = Pick("Segoe Script", "Segoe Print", "Segoe UI");
+        public static readonly string IconFamily = Pick("Segoe Fluent Icons", "Segoe MDL2 Assets");
+
+        // glyphs (same code points in Segoe Fluent Icons and Segoe MDL2 Assets)
+        public const string GSearch = "";
+        public const string GCopy = "";
+        public const string GDelete = "";
+        public const string GFolder = "";
+        public const string GLink = "";
+        public const string GPhoto = "";
+        public const string GText = "";
+        public const string GClose = "";
+        public const string GPause = "";
+        public const string GPower = "";
+        public const string GOpen = "";
+        public const string GClear = "";
+        public const string GClipboard = "";
+        public const string GGlobe = "";
+        public const string GEdit = "\uE70F";
+
+        static string Pick(params string[] names)
+        {
+            using (var fonts = new InstalledFontCollection())
+            {
+                var have = new HashSet<string>(fonts.Families.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
+                return names.FirstOrDefault(have.Contains) ?? names.Last();
+            }
+        }
+
+        public static Font Ui(float size, FontStyle style = FontStyle.Regular) => new Font(UiFamily, size, style);
+        public static Font Icon(float size) => new Font(IconFamily, size);
+
+        public static void DrawGlyph(Graphics g, string glyph, Font f, Rectangle r, Color c)
+        {
+            TextRenderer.DrawText(g, glyph, f, r, c,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+        }
+
+        /// <summary>Small bitmap of a glyph for menus.</summary>
+        public static Bitmap GlyphBitmap(string glyph, Color c, int px = 16)
+        {
+            var bmp = new Bitmap(px, px);
+            using (var g = Graphics.FromImage(bmp))
+            using (var f = new Font(IconFamily, px * 0.62f, GraphicsUnit.Pixel))
+            using (var b = new SolidBrush(c))
+            {
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString(glyph, f, b, new RectangleF(0, 0, px, px), sf);
+            }
+            return bmp;
+        }
+
+        public static GraphicsPath Round(RectangleF r, float radius)
+        {
+            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            var p = new GraphicsPath();
+            if (d <= 0.5f) { p.AddRectangle(r); return p; }
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        /// <summary>Glass card: white fill with a soft top highlight, hairline rim and faint shadow.</summary>
+        public static void GlassCard(Graphics g, RectangleF r, float radius, Color fill, Color rim, bool shadow)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (shadow)
+            {
+                var sr = r; sr.Offset(0, 1.5f);
+                using (var sp = Round(sr, radius))
+                using (var sb = new SolidBrush(Color.FromArgb(22, 30, 60, 120))) g.FillPath(sb, sp);
+            }
+            using (var path = Round(r, radius))
+            {
+                using (var fb = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2),
+                           Color.FromArgb(fill.A, Math.Min(255, fill.R + 4), Math.Min(255, fill.G + 4), Math.Min(255, fill.B + 4)),
+                           Color.FromArgb(fill.A, Math.Max(0, fill.R - 6), Math.Max(0, fill.G - 4), Math.Max(0, fill.B - 2)), 90f))
+                    g.FillPath(fb, path);
+                using (var pen = new Pen(rim, 1f)) g.DrawPath(pen, path);
+            }
+            // inner top highlight
+            var hl = RectangleF.Inflate(r, -1.5f, -1.5f);
+            using (var hp = Round(hl, Math.Max(0, radius - 1.5f)))
+            using (var pen = new Pen(Color.FromArgb(150, 255, 255, 255), 1f))
+            {
+                var clip = g.Clip;
+                g.SetClip(new RectangleF(hl.X, hl.Y, hl.Width, hl.Height / 2));
+                g.DrawPath(pen, hp);
+                g.Clip = clip;
+            }
+        }
+
+        /// <summary>Menu renderer: rounded highlight, soft colors, no gradients from 2003.</summary>
+        public class MenuRenderer : ToolStripProfessionalRenderer
+        {
+            public MenuRenderer() : base(new MenuColors()) { RoundedEdges = true; }
+
+            protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+            {
+                if (!e.Item.Selected || !e.Item.Enabled) return;
+                var r = new RectangleF(3, 1, e.Item.Width - 6, e.Item.Height - 2);
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var p = Round(r, 6))
+                using (var b = new SolidBrush(AccentSoft)) e.Graphics.FillPath(b, p);
+            }
+
+            protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+            {
+                e.TextColor = e.Item.Enabled ? Label : Secondary;
+                base.OnRenderItemText(e);
+            }
+        }
+
+        class MenuColors : ProfessionalColorTable
+        {
+            public override Color ToolStripDropDownBackground => Color.FromArgb(250, 251, 254);
+            public override Color ImageMarginGradientBegin => Color.FromArgb(250, 251, 254);
+            public override Color ImageMarginGradientMiddle => Color.FromArgb(250, 251, 254);
+            public override Color ImageMarginGradientEnd => Color.FromArgb(250, 251, 254);
+            public override Color MenuBorder => Rim;
+            public override Color SeparatorDark => Hairline;
+            public override Color SeparatorLight => Color.White;
+            public override Color MenuItemSelected => AccentSoft;
+            public override Color MenuItemBorder => AccentSoft;
+            public override Color CheckBackground => AccentSoft;
+            public override Color CheckSelectedBackground => AccentSoft;
+            public override Color CheckPressedBackground => AccentSoft;
+            public override Color ButtonSelectedBorder => AccentSoft;
+        }
+
+        public static ContextMenuStrip NewMenu()
+        {
+            return new ContextMenuStrip
+            {
+                Renderer = new MenuRenderer(),
+                Font = Ui(9.5f),
+                ShowImageMargin = true,
+                Padding = new Padding(2, 4, 2, 4),
+            };
+        }
+
+        public static ToolStripMenuItem Item(string text, string glyph, EventHandler onClick, Color? color = null)
+        {
+            var it = new ToolStripMenuItem(text, glyph == null ? null : GlyphBitmap(glyph, color ?? Label), onClick)
+            {
+                Padding = new Padding(0, 3, 0, 3),
+            };
+            return it;
+        }
+    }
+}

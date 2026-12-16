@@ -1,0 +1,89 @@
+Unicode true
+!include "MUI2.nsh"
+
+!define APP      "Pasteboard"
+!define VERSION  "1.2.0"
+!define EXE      "Pasteboard.exe"
+!define UNINST   "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pasteboard"
+!define RUNKEY   "Software\Microsoft\Windows\CurrentVersion\Run"
+
+Name "${APP}"
+OutFile "Pasteboard-Setup-${VERSION}.exe"
+InstallDir "$LOCALAPPDATA\Programs\${APP}"
+InstallDirRegKey HKCU "${UNINST}" "InstallLocation"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+BrandingText "${APP} ${VERSION}"
+
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "${APP}"
+VIAddVersionKey "FileDescription" "${APP} Setup"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "${APP}"
+
+!define MUI_ICON "..\app.ico"
+!define MUI_UNICON "..\app.ico"
+!define MUI_ABORTWARNING
+!define MUI_COMPONENTSPAGE_NODESC
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
+!define MUI_FINISHPAGE_RUN_TEXT "Запустити Pasteboard"
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Ukrainian"
+
+Function .onInit
+  ; close a running copy so the exe can be replaced (history in %LOCALAPPDATA%\Pasteboard is kept)
+  nsExec::Exec 'taskkill /im ${EXE} /f'
+  Sleep 500
+FunctionEnd
+
+Section "Pasteboard" SecMain
+  SectionIn RO
+  SetOutPath "$INSTDIR"
+  File "..\bin\Release\net48\${EXE}"
+  File "..\bin\Release\net48\${EXE}.config"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+
+  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
+
+  WriteRegStr   HKCU "${UNINST}" "DisplayName" "${APP}"
+  WriteRegStr   HKCU "${UNINST}" "DisplayVersion" "${VERSION}"
+  WriteRegStr   HKCU "${UNINST}" "Publisher" "${APP}"
+  WriteRegStr   HKCU "${UNINST}" "DisplayIcon" "$INSTDIR\${EXE}"
+  WriteRegStr   HKCU "${UNINST}" "InstallLocation" "$INSTDIR"
+  WriteRegStr   HKCU "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegDWORD HKCU "${UNINST}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINST}" "NoRepair" 1
+SectionEnd
+
+Section "Запускати разом з Windows" SecAutostart
+  WriteRegStr HKCU "${RUNKEY}" "${APP}" '"$INSTDIR\${EXE}"'
+SectionEnd
+
+Section /o "Ярлик на робочому столі" SecDesktop
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
+SectionEnd
+
+Section "Uninstall"
+  nsExec::Exec 'taskkill /im ${EXE} /f'
+  Sleep 500
+  Delete "$INSTDIR\${EXE}"
+  Delete "$INSTDIR\${EXE}.config"
+  Delete "$INSTDIR\Pasteboard.update.exe"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
+  Delete "$SMPROGRAMS\${APP}.lnk"
+  Delete "$DESKTOP\${APP}.lnk"
+  DeleteRegValue HKCU "${RUNKEY}" "${APP}"
+  DeleteRegKey HKCU "${UNINST}"
+  MessageBox MB_YESNO|MB_ICONQUESTION "Видалити також історію буфера (%LOCALAPPDATA%\Pasteboard)?" /SD IDNO IDNO keep
+    RMDir /r "$LOCALAPPDATA\Pasteboard"
+  keep:
+SectionEnd
