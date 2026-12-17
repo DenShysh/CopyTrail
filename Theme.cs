@@ -172,6 +172,30 @@ namespace Pasteboard
             };
         }
 
+        /// <summary>The app icon at a given pixel size (picks the matching frame from app.ico).</summary>
+        public static Icon AppIcon(int px)
+        {
+            try
+            {
+                using (var st = typeof(Theme).Assembly.GetManifestResourceStream("Pasteboard.app.ico"))
+                    return new Icon(st, px, px);
+            }
+            catch { return null; }
+        }
+
+        static Bitmap appIconBmp; static int appIconPx;
+        public static Bitmap AppIconBitmap(int px)
+        {
+            if (appIconBmp == null || appIconPx != px)
+            {
+                var ic = AppIcon(px >= 40 ? 48 : px >= 28 ? 32 : 24);
+                if (ic == null) return null;
+                using (ic) using (var b = ic.ToBitmap()) appIconBmp = new Bitmap(b, px, px);
+                appIconPx = px;
+            }
+            return appIconBmp;
+        }
+
         public static ToolStripMenuItem Item(string text, string glyph, EventHandler onClick, Color? color = null)
         {
             var it = new ToolStripMenuItem(text, glyph == null ? null : GlyphBitmap(glyph, color ?? Label), onClick)

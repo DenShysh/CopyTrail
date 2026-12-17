@@ -290,10 +290,19 @@ namespace Pasteboard
             int x = (int)(8 * s);
             int tile = (int)(24 * s);
             var tr = new Rectangle(x, (header.Height - tile) / 2, tile, tile);
-            using (var path = Theme.Round(tr, 7 * s))
-            using (var br = new LinearGradientBrush(tr, Color.FromArgb(64, 156, 255), Color.FromArgb(10, 110, 240), 90f))
-                g.FillPath(br, path);
-            Theme.DrawGlyph(g, Theme.GClipboard, iconSmall, tr, Color.White);
+            var appBmp = Theme.AppIconBitmap(tile);
+            if (appBmp != null)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(appBmp, tr);
+            }
+            else
+            {
+                using (var path = Theme.Round(tr, 7 * s))
+                using (var br = new LinearGradientBrush(tr, Color.FromArgb(64, 156, 255), Color.FromArgb(10, 110, 240), 90f))
+                    g.FillPath(br, path);
+                Theme.DrawGlyph(g, Theme.GClipboard, iconSmall, tr, Color.White);
+            }
             x = tr.Right + (int)(8 * s);
             var titleSize = TextRenderer.MeasureText("Pasteboard", titleFont);
             TextRenderer.DrawText(g, "Pasteboard", titleFont, new Point(x, (header.Height - titleSize.Height) / 2), Theme.Label);

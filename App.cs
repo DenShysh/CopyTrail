@@ -85,8 +85,12 @@ namespace Pasteboard
             hook.Start();
 
             Icon icon;
-            try { icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
-            catch { icon = SystemIcons.Application; }
+            icon = Theme.AppIcon(SystemInformation.SmallIconSize.Width);
+            if (icon == null)
+            {
+                try { icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+                catch { icon = SystemIcons.Application; }
+            }
 
             var menu = Theme.NewMenu();
             menu.Items.Add(Theme.Item(L.T("Відкрити", "Open"), Theme.GClipboard, (s, e) => ShowPopup(Cursor.Position)));
