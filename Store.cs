@@ -21,7 +21,7 @@ namespace Pasteboard
         public bool Used;
         public string Html = "";      // "HTML Format" clipboard data (links, bold, tables…), if the source offered it
         public string Rtf = "";       // Rich Text Format, if offered (Word, WordPad…)
-        public bool HasFormatting => !string.IsNullOrEmpty(Html) || !string.IsNullOrEmpty(Rtf);             // was copied back from Pasteboard at least once (shown bold)
+        public bool HasFormatting => !string.IsNullOrEmpty(Html) || !string.IsNullOrEmpty(Rtf);             // was copied back from PasteL at least once (shown bold)
 
         // runtime only
         public Image Thumb;
@@ -33,6 +33,7 @@ namespace Pasteboard
             {
                 if (Preview != null) return Preview;
                 string t = Text ?? "";
+                if (Kind == ClipKind.Image && L.En && t.StartsWith("Зображення ")) return Preview = "Image " + t.Substring(11);
                 if (t.Length > 400) t = t.Substring(0, 400);
                 var chars = new char[t.Length];
                 int n = 0; bool ws = false;
@@ -52,7 +53,7 @@ namespace Pasteboard
             get
             {
                 if (!string.IsNullOrEmpty(Url)) return Url;
-                if (Kind == ClipKind.Files) return string.IsNullOrEmpty(App) ? "файли" : App;
+                if (Kind == ClipKind.Files) return string.IsNullOrEmpty(App) ? L.T("файли", "files") : App;
                 if (string.IsNullOrEmpty(App)) return Title;
                 if (string.IsNullOrEmpty(Title)) return App;
                 // window titles usually already contain the app name ("Claude", "… - Google Chrome")
@@ -81,9 +82,25 @@ namespace Pasteboard
 
         const int FormatVersion = 3;
 
+        public const string AppName = "PasteL";
+        const string OldName = "Pasteboard";
+
+        /// <summary>Before 1.3.2 the app was called Pasteboard: move its data folder
+        /// (%LOCALAPPDATA%\Pasteboard) to %LOCALAPPDATA%\PasteL once, so history and settings stay.</summary>
+        public static void MigrateFromOldName()
+        {
+            try
+            {
+                string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string oldDir = Path.Combine(la, OldName), newDir = Path.Combine(la, AppName);
+                if (Directory.Exists(oldDir) && !Directory.Exists(newDir)) Directory.Move(oldDir, newDir);
+            }
+            catch { }
+        }
+
         public Store()
         {
-            Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pasteboard");
+            Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName);
             Directory.CreateDirectory(Dir);
             Directory.CreateDirectory(ImgDir);
         }
@@ -273,6 +290,8 @@ namespace Pasteboard
 
         public int Int(string key, int def) => v.TryGetValue(key, out var s) && int.TryParse(s, out int r) ? r : def;
         public void Set(string key, int val) { v[key] = val.ToString(); }
+        public string Str(string key, string def) => v.TryGetValue(key, out var s) ? s : def;
+        public void SetStr(string key, string val) { v[key] = val; }
 
         public void Save()
         {
