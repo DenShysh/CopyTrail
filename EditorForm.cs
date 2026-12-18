@@ -32,7 +32,7 @@ namespace Pasteboard
             this.onCopy = onCopy;
             s = scale;
             hadFormatting = !string.IsNullOrEmpty(clip.Html);
-            Text = L.T("Редагування — Pasteboard", "Edit — Pasteboard");
+            Text = L.T("Редагування — PasteL", "Edit — PasteL");
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;

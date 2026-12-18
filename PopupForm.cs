@@ -41,7 +41,7 @@ namespace Pasteboard
         public PopupForm(PasteboardApp app)
         {
             this.app = app;
-            Text = "Pasteboard";
+            Text = Store.AppName;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
@@ -304,8 +304,8 @@ namespace Pasteboard
                 Theme.DrawGlyph(g, Theme.GClipboard, iconSmall, tr, Color.White);
             }
             x = tr.Right + (int)(8 * s);
-            var titleSize = TextRenderer.MeasureText("Pasteboard", titleFont);
-            TextRenderer.DrawText(g, "Pasteboard", titleFont, new Point(x, (header.Height - titleSize.Height) / 2), Theme.Label);
+            var titleSize = TextRenderer.MeasureText(Store.AppName, titleFont);
+            TextRenderer.DrawText(g, Store.AppName, titleFont, new Point(x, (header.Height - titleSize.Height) / 2), Theme.Label);
             x += titleSize.Width + (int)(4 * s);
 
             string q = search.Text.Trim();
@@ -389,7 +389,7 @@ namespace Pasteboard
             UpdatePreview();
         }
 
-        /// <summary>Called from the global mouse hook: a click outside all Pasteboard windows closes them.</summary>
+        /// <summary>Called from the global mouse hook: a click outside all PasteL windows closes them.</summary>
         public void OnGlobalMouseDown(Point pt)
         {
             if (!Visible) return;
