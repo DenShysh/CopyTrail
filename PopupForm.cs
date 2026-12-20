@@ -83,7 +83,7 @@ namespace Pasteboard
                 int th = TabAt(e.Location);
                 if (h != closeHover || sh != sortHover || th != tabHover)
                 {
-                    if (th != tabHover) tip.SetToolTip(header, th >= 0 ? TabTip(th) : null);
+                    if (th != tabHover || sh != sortHover) tip.SetToolTip(header, th >= 0 ? TabTip(th) : sh ? SortText : null);
                     closeHover = h; sortHover = sh; tabHover = th; header.Invalidate();
                 }
                 header.Cursor = h || sh || th >= 0 ? Cursors.Hand : Cursors.Default;
@@ -274,18 +274,12 @@ namespace Pasteboard
 
         // right edge of the time column text in the rows (same coordinates as the header)
         int TimeRight => list.RowWidth - (int)(4 * s) - 1 - (int)(10 * s);
-        int SortPadR => (int)(8 * s);
 
+        // round icon-only button; its right edge lines up with the end of the time text in the rows
         Rectangle SortRect()
         {
-            int gw = (int)(14 * s);
-            int tw = Math.Max(TextRenderer.MeasureText(L.T("нові вгорі", "newest on top"), metaFont, Size.Empty, TextFormatFlags.NoPadding).Width,
-                              TextRenderer.MeasureText(L.T("нові внизу", "newest at bottom"), metaFont, Size.Empty, TextFormatFlags.NoPadding).Width);
-            int w = (int)(7 * s) + gw + (int)(3 * s) + tw + SortPadR;
             int h = (int)(22 * s);
-            // the label's last letter lines up with the end of the time text in the rows
-            int right = TimeRight + SortPadR;
-            return new Rectangle(right - w, (header.Height - h) / 2, w, h);
+            return new Rectangle(TimeRight - h, (header.Height - h) / 2, h, h);
         }
 
         void ToggleSort()
@@ -293,6 +287,7 @@ namespace Pasteboard
             newestFirst = !newestFirst;
             app.Settings.Set("NewestFirst", newestFirst ? 1 : 0);
             app.Settings.Save();
+            if (sortHover) tip.SetToolTip(header, SortText);
             Reload();
         }
 
@@ -427,11 +422,7 @@ namespace Pasteboard
             {
                 using (var b = new SolidBrush(sortHover ? Color.FromArgb(200, 222, 255) : Theme.AccentSoft)) g.FillPath(b, p);
             }
-            int gw = (int)(14 * s);
-            Theme.DrawGlyph(g, newestFirst ? "\uE74A" : "\uE74B", iconSmall, new Rectangle(sr.X + (int)(7 * s), sr.Y, gw, sr.Height), Theme.Accent);
-            int textLeft = sr.X + (int)(7 * s) + gw + (int)(3 * s);
-            TextRenderer.DrawText(g, SortText, metaFont, new Rectangle(textLeft, sr.Y, sr.Right - SortPadR - textLeft, sr.Height), Theme.Accent,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.Right);
+            Theme.DrawGlyph(g, newestFirst ? "\uE74A" : "\uE74B", iconSmall, sr, Theme.Accent);
 
             var cr = CloseRect();
             if (closeHover)
