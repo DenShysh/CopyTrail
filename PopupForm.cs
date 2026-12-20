@@ -422,10 +422,9 @@ namespace Pasteboard
             PaintTabs(g);
 
             var sr = SortRect();
-            using (var p = Theme.Round(sr, sr.Height / 2f))
-            {
-                using (var b = new SolidBrush(sortHover ? Color.FromArgb(200, 222, 255) : Theme.AccentSoft)) g.FillPath(b, p);
-            }
+            if (sortHover) // no background at rest, a light grey circle on hover (like the close button)
+                using (var p = Theme.Round(sr, sr.Height / 2f))
+                using (var b = new SolidBrush(Color.FromArgb(225, 230, 240))) g.FillPath(b, p);
             Theme.DrawGlyph(g, newestFirst ? "\uE74A" : "\uE74B", iconSmall, sr, Theme.Accent);
 
             var cr = CloseRect();
