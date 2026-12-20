@@ -30,7 +30,7 @@ namespace Pasteboard
         readonly System.Collections.Generic.Dictionary<int, Rectangle> tileRects = new System.Collections.Generic.Dictionary<int, Rectangle>(); // text-row icon tiles, list coords
         const double PencilAnimMs = 300;
         readonly ContextMenuStrip itemMenu;
-        readonly Font textFont, textBold, metaFont, keyFont, titleFont, iconFont, iconSmall;
+        readonly Font textFont, textBold, metaFont, keyFont, titleFont, iconFont, iconSmall, tabIcon;
         List<Clip> view = new List<Clip>();
         int tipIndex = -1, hoverIndex = -1;
         bool closeHover, searchIconHover, sortHover;
@@ -65,6 +65,7 @@ namespace Pasteboard
             titleFont = Theme.Ui(10.5f, FontStyle.Bold);
             iconFont = Theme.Icon(11f);
             iconSmall = Theme.Icon(9f);
+            tabIcon = Theme.Icon(10.5f);
 
             Padding = new Padding(Edge);
             MinimumSize = new Size((int)(340 * s), (int)(320 * s));
@@ -300,30 +301,26 @@ namespace Pasteboard
             i == TabImages ? L.T("Зображення", "Images") : i == TabText ? L.T("Текст", "Text") : i == TabLinks ? L.T("Посилання", "Links") : L.T("Всі", "All");
 
         static string TabGlyph(int i) =>
-            i == TabImages ? Theme.GPhoto : i == TabText ? Theme.GText : i == TabLinks ? Theme.GLink : null;
+            i == TabImages ? Theme.GPhoto : i == TabText ? Theme.GText : i == TabLinks ? Theme.GLink : "\uE71D"; // AllApps grid
 
         string TabTip(int i) =>
             (i == TabLinks ? L.T("Посилання і файли", "Links and files") : TabName(i)) + $" · {tabCounts[i]}   (Ctrl+{i + 1})";
 
-        /// <summary>Segment rectangles of the tab control, left of the sort pill. "All" is a word, the rest are icons.</summary>
+        /// <summary>Equal icon segments, same height and centre line as the sort pill, 8 px to its left.</summary>
         Rectangle[] TabRects()
         {
             var sr = SortRect();
-            int h = sr.Height, seg = (int)(26 * s), pad = (int)(2 * s);
-            int allW = TextRenderer.MeasureText(TabName(TabAll), metaFont, Size.Empty, TextFormatFlags.NoPadding).Width + (int)(16 * s);
-            int total = pad * 2 + allW + seg * (TabCount - 1);
-            int x = sr.Left - (int)(8 * s) - total + pad;
+            int seg = (int)(30 * s);
+            int x = sr.Left - (int)(8 * s) - seg * TabCount;
             var r = new Rectangle[TabCount];
-            r[0] = new Rectangle(x, sr.Y + pad, allW, h - pad * 2);
-            for (int i = 1; i < TabCount; i++) r[i] = new Rectangle(r[i - 1].Right, sr.Y + pad, seg, h - pad * 2);
+            for (int i = 0; i < TabCount; i++) r[i] = new Rectangle(x + seg * i, sr.Y, seg, sr.Height);
             return r;
         }
 
         Rectangle TabsBounds()
         {
             var r = TabRects();
-            int pad = (int)(2 * s);
-            return Rectangle.FromLTRB(r[0].Left - pad, r[0].Top - pad, r[TabCount - 1].Right + pad, r[0].Bottom + pad);
+            return Rectangle.FromLTRB(r[0].Left, r[0].Top, r[TabCount - 1].Right, r[0].Bottom);
         }
 
         int TabAt(Point pt)
@@ -355,28 +352,36 @@ namespace Pasteboard
             }
         }
 
+        // iOS-style segmented control: grey track, the active tab is a raised white pill with a blue icon
         void PaintTabs(Graphics g)
         {
             var b = TabsBounds();
             using (var p = Theme.Round(b, b.Height / 2f))
             using (var br = new SolidBrush(Color.FromArgb(234, 237, 243))) g.FillPath(br, p);
             var r = TabRects();
+            int inset = Math.Max(2, (int)(2 * s));
             for (int i = 0; i < TabCount; i++)
             {
-                bool sel = i == tab, hov = i == tabHover;
-                if (sel || hov)
-                    using (var p = Theme.Round(r[i], r[i].Height / 2f))
-                    using (var br = new SolidBrush(sel ? Color.White : Color.FromArgb(222, 227, 236))) g.FillPath(br, p);
+                bool sel = i == tab, hov = i == tabHover && !sel;
+                var pr = Rectangle.Inflate(r[i], -inset / 2, -inset);
+                if (i == 0) pr.X += inset / 2;
+                if (i == TabCount - 1) pr.Width -= inset / 2;
                 if (sel)
-                    using (var p = Theme.Round(r[i], r[i].Height / 2f))
-                    using (var pen = new Pen(Theme.Hairline)) g.DrawPath(pen, p);
-                var col = sel ? Theme.Accent : hov ? Theme.Label : Theme.Secondary;
-                string gl = TabGlyph(i);
-                if (gl == null)
-                    TextRenderer.DrawText(g, TabName(i), metaFont, r[i], col,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-                else
-                    Theme.DrawGlyph(g, gl, iconSmall, r[i], col);
+                {
+                    var sh = pr; sh.Offset(0, 1);
+                    using (var p = Theme.Round(sh, sh.Height / 2f))
+                    using (var br = new SolidBrush(Color.FromArgb(28, 20, 40, 80))) g.FillPath(br, p);
+                    using (var p = Theme.Round(pr, pr.Height / 2f))
+                    {
+                        using (var br = new SolidBrush(Color.White)) g.FillPath(br, p);
+                        using (var pen = new Pen(Color.FromArgb(222, 228, 238))) g.DrawPath(pen, p);
+                    }
+                }
+                else if (hov)
+                    using (var p = Theme.Round(pr, pr.Height / 2f))
+                    using (var br = new SolidBrush(Color.FromArgb(222, 227, 236))) g.FillPath(br, p);
+                var col = sel ? Theme.Accent : hov ? Theme.Label : Color.FromArgb(100, 105, 116);
+                Theme.DrawGlyph(g, TabGlyph(i), tabIcon, r[i], col);
             }
         }
 
