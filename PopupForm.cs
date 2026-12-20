@@ -301,12 +301,16 @@ namespace Pasteboard
         string TabTip(int i) =>
             (i == TabLinks ? L.T("Посилання і файли", "Links and files") : TabName(i)) + $" · {tabCounts[i]}   (Ctrl+{i + 1})";
 
-        /// <summary>Equal icon segments, same height and centre line as the sort pill, 8 px to its left.</summary>
+        /// <summary>Equal icon segments, same height and centre line as the sort button.</summary>
         Rectangle[] TabRects()
         {
             var sr = SortRect();
             int seg = (int)(30 * s);
-            int x = sr.Left - (int)(8 * s) - seg * TabCount;
+            int total = seg * TabCount;
+            // centred in the header, apart from the sort button; never over the title + counter or the sort button
+            int minLeft = (int)(48 * s) + TextRenderer.MeasureText(Store.AppName, titleFont).Width + TextRenderer.MeasureText("0000", metaFont).Width;
+            int maxLeft = sr.Left - (int)(8 * s) - total;
+            int x = Math.Max(minLeft, Math.Min(maxLeft, (header.Width - total) / 2));
             var r = new Rectangle[TabCount];
             for (int i = 0; i < TabCount; i++) r[i] = new Rectangle(x + seg * i, sr.Y, seg, sr.Height);
             return r;
