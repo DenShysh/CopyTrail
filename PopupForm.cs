@@ -30,11 +30,15 @@ namespace Pasteboard
         readonly System.Collections.Generic.Dictionary<int, Rectangle> tileRects = new System.Collections.Generic.Dictionary<int, Rectangle>(); // text-row icon tiles, list coords
         const double PencilAnimMs = 300;
         readonly ContextMenuStrip itemMenu;
-        readonly Font textFont, textBold, metaFont, keyFont, titleFont, iconFont, iconSmall;
+        readonly Font textFont, textBold, metaFont, keyFont, titleFont, iconFont, iconSmall, tabIcon;
         List<Clip> view = new List<Clip>();
         int tipIndex = -1, hoverIndex = -1;
         bool closeHover, searchIconHover, sortHover;
         bool newestFirst;
+        // filter tabs in the header: All · Images · Text · Links (files, URLs, paths)
+        const int TabAll = 0, TabImages = 1, TabText = 2, TabLinks = 3, TabCount = 4;
+        int tab, tabHover = -1;
+        readonly int[] tabCounts = new int[TabCount];
         string SortText => newestFirst ? L.T("нові вгорі", "newest on top") : L.T("нові внизу", "newest at bottom");
         int Edge => (int)(6 * s);
 
@@ -61,6 +65,7 @@ namespace Pasteboard
             titleFont = Theme.Ui(10.5f, FontStyle.Bold);
             iconFont = Theme.Icon(11f);
             iconSmall = Theme.Icon(9f);
+            tabIcon = Theme.Icon(10.5f);
 
             Padding = new Padding(Edge);
             MinimumSize = new Size((int)(340 * s), (int)(320 * s));
@@ -74,15 +79,22 @@ namespace Pasteboard
             {
                 bool h = CloseRect().Contains(e.Location);
                 bool sh = SortRect().Contains(e.Location);
-                if (h != closeHover || sh != sortHover) { closeHover = h; sortHover = sh; header.Invalidate(); }
-                header.Cursor = h || sh ? Cursors.Hand : Cursors.Default;
+                int th = TabAt(e.Location);
+                if (h != closeHover || sh != sortHover || th != tabHover)
+                {
+                    if (th != tabHover || sh != sortHover) tip.SetToolTip(header, th >= 0 ? TabTip(th) : sh ? SortText : null);
+                    closeHover = h; sortHover = sh; tabHover = th; header.Invalidate();
+                }
+                header.Cursor = h || sh || th >= 0 ? Cursors.Hand : Cursors.Default;
             };
-            header.MouseLeave += (o, e) => { if (closeHover || sortHover) { closeHover = sortHover = false; header.Invalidate(); } };
+            header.MouseLeave += (o, e) => { if (closeHover || sortHover || tabHover >= 0) { closeHover = sortHover = false; tabHover = -1; header.Invalidate(); } };
             header.MouseDown += (o, e) =>
             {
                 if (e.Button != MouseButtons.Left) return;
                 if (CloseRect().Contains(e.Location)) { HideNow(); return; }
                 if (SortRect().Contains(e.Location)) { ToggleSort(); return; }
+                int ti = TabAt(e.Location);
+                if (ti >= 0) { SetTab(ti); return; }
                 Native.ReleaseCapture();
                 Native.SendMessage(Handle, Native.WM_NCLBUTTONDOWN, (IntPtr)Native.HTCAPTION, IntPtr.Zero);
             };
@@ -261,18 +273,12 @@ namespace Pasteboard
 
         // right edge of the time column text in the rows (same coordinates as the header)
         int TimeRight => list.RowWidth - (int)(4 * s) - 1 - (int)(10 * s);
-        int SortPadR => (int)(8 * s);
 
+        // round icon-only button; its right edge lines up with the end of the time text in the rows
         Rectangle SortRect()
         {
-            int gw = (int)(14 * s);
-            int tw = Math.Max(TextRenderer.MeasureText(L.T("нові вгорі", "newest on top"), metaFont, Size.Empty, TextFormatFlags.NoPadding).Width,
-                              TextRenderer.MeasureText(L.T("нові внизу", "newest at bottom"), metaFont, Size.Empty, TextFormatFlags.NoPadding).Width);
-            int w = (int)(7 * s) + gw + (int)(3 * s) + tw + SortPadR;
             int h = (int)(22 * s);
-            // the label's last letter lines up with the end of the time text in the rows
-            int right = TimeRight + SortPadR;
-            return new Rectangle(right - w, (header.Height - h) / 2, w, h);
+            return new Rectangle(TimeRight - h, (header.Height - h) / 2, h, h);
         }
 
         void ToggleSort()
@@ -280,7 +286,99 @@ namespace Pasteboard
             newestFirst = !newestFirst;
             app.Settings.Set("NewestFirst", newestFirst ? 1 : 0);
             app.Settings.Save();
+            if (sortHover) tip.SetToolTip(header, SortText);
             Reload();
+        }
+
+        // ---------- filter tabs ----------
+        static string TabName(int i) =>
+            i == TabImages ? L.T("Зображення", "Images") : i == TabText ? L.T("Текст", "Text") : i == TabLinks ? L.T("Посилання", "Links") : L.T("Всі", "All");
+
+        static string TabGlyph(int i) =>
+            i == TabImages ? Theme.GPhoto : i == TabText ? Theme.GText : i == TabLinks ? Theme.GLink : "\uE71D"; // AllApps grid
+
+        string TabTip(int i) =>
+            (i == TabLinks ? L.T("Посилання і файли", "Links and files") : TabName(i)) + $" · {tabCounts[i]}   (Ctrl+{i + 1})";
+
+        /// <summary>Equal icon segments, same height and centre line as the sort button.</summary>
+        Rectangle[] TabRects()
+        {
+            var sr = SortRect();
+            int seg = (int)(30 * s);
+            int total = seg * TabCount;
+            // centred in the header, apart from the sort button; never over the title + counter or the sort button
+            int minLeft = (int)(48 * s) + TextRenderer.MeasureText(Store.AppName, titleFont).Width + TextRenderer.MeasureText("0000", metaFont).Width;
+            int maxLeft = sr.Left - (int)(8 * s) - total;
+            int x = Math.Max(minLeft, Math.Min(maxLeft, (header.Width - total) / 2));
+            var r = new Rectangle[TabCount];
+            for (int i = 0; i < TabCount; i++) r[i] = new Rectangle(x + seg * i, sr.Y, seg, sr.Height);
+            return r;
+        }
+
+        Rectangle TabsBounds()
+        {
+            var r = TabRects();
+            return Rectangle.FromLTRB(r[0].Left, r[0].Top, r[TabCount - 1].Right, r[0].Bottom);
+        }
+
+        int TabAt(Point pt)
+        {
+            var r = TabRects();
+            for (int i = 0; i < r.Length; i++) if (r[i].Contains(pt)) return i;
+            return -1;
+        }
+
+        void SetTab(int i)
+        {
+            i = ((i % TabCount) + TabCount) % TabCount;
+            if (i == tab) return;
+            tab = i;
+            if (tabHover >= 0) tip.SetToolTip(header, TabTip(tabHover));
+            Reload();
+        }
+
+        static bool InTab(Clip c, int t)
+        {
+            switch (t)
+            {
+                case TabImages: return c.Kind == ClipKind.Image;
+                case TabText: return c.Kind == ClipKind.Text && !IsLinkText(c.Text);
+                case TabLinks: return c.Kind == ClipKind.Files || (c.Kind == ClipKind.Text && IsLinkText(c.Text));
+                default: return true;
+            }
+        }
+
+        // iOS-style segmented control: grey track, the active tab is a raised white pill with a blue icon
+        void PaintTabs(Graphics g)
+        {
+            var b = TabsBounds();
+            using (var p = Theme.Round(b, b.Height / 2f))
+            using (var br = new SolidBrush(Color.FromArgb(234, 237, 243))) g.FillPath(br, p);
+            var r = TabRects();
+            int inset = Math.Max(2, (int)(2 * s));
+            for (int i = 0; i < TabCount; i++)
+            {
+                bool sel = i == tab, hov = i == tabHover && !sel;
+                var pr = Rectangle.Inflate(r[i], -inset / 2, -inset);
+                if (i == 0) pr.X += inset / 2;
+                if (i == TabCount - 1) pr.Width -= inset / 2;
+                if (sel)
+                {
+                    var sh = pr; sh.Offset(0, 1);
+                    using (var p = Theme.Round(sh, sh.Height / 2f))
+                    using (var br = new SolidBrush(Color.FromArgb(28, 20, 40, 80))) g.FillPath(br, p);
+                    using (var p = Theme.Round(pr, pr.Height / 2f))
+                    {
+                        using (var br = new SolidBrush(Color.White)) g.FillPath(br, p);
+                        using (var pen = new Pen(Color.FromArgb(222, 228, 238))) g.DrawPath(pen, p);
+                    }
+                }
+                else if (hov)
+                    using (var p = Theme.Round(pr, pr.Height / 2f))
+                    using (var br = new SolidBrush(Color.FromArgb(222, 227, 236))) g.FillPath(br, p);
+                var col = sel ? Theme.Accent : hov ? Theme.Label : Color.FromArgb(100, 105, 116);
+                Theme.DrawGlyph(g, TabGlyph(i), tabIcon, r[i], col);
+            }
         }
 
         void PaintHeader(object sender, PaintEventArgs e)
@@ -309,22 +407,22 @@ namespace Pasteboard
             x += titleSize.Width + (int)(4 * s);
 
             string q = search.Text.Trim();
-            string count = q.Length >= MinQuery ? L.T($"знайдено {view.Count} з {app.Store.History.Count}", $"found {view.Count} of {app.Store.History.Count}") : $"{app.Store.History.Count}";
+            int inTab = tabCounts[tab];
+            string count = q.Length >= MinQuery ? L.T($"знайдено {view.Count} з {inTab}", $"found {view.Count} of {inTab}") : $"{inTab}";
             if (list.IsMulti) count = L.T($"виділено {list.SelectedIndices.Count} · Ctrl+C копіює разом", $"{list.SelectedIndices.Count} selected · Ctrl+C copies together");
             if (app.Paused) count = L.T("пауза · ", "paused · ") + count;
+            var tb = TabsBounds();
             var cs = TextRenderer.MeasureText(count, metaFont);
-            TextRenderer.DrawText(g, count, metaFont, new Point(x, (header.Height - cs.Height) / 2 + 1), Theme.Secondary);
+            var countRect = new Rectangle(x, (header.Height - cs.Height) / 2 + 1, Math.Max(0, tb.Left - (int)(6 * s) - x), cs.Height);
+            TextRenderer.DrawText(g, count, metaFont, countRect, Theme.Secondary, TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+
+            PaintTabs(g);
 
             var sr = SortRect();
-            using (var p = Theme.Round(sr, sr.Height / 2f))
-            {
-                using (var b = new SolidBrush(sortHover ? Color.FromArgb(200, 222, 255) : Theme.AccentSoft)) g.FillPath(b, p);
-            }
-            int gw = (int)(14 * s);
-            Theme.DrawGlyph(g, newestFirst ? "\uE74A" : "\uE74B", iconSmall, new Rectangle(sr.X + (int)(7 * s), sr.Y, gw, sr.Height), Theme.Accent);
-            int textLeft = sr.X + (int)(7 * s) + gw + (int)(3 * s);
-            TextRenderer.DrawText(g, SortText, metaFont, new Rectangle(textLeft, sr.Y, sr.Right - SortPadR - textLeft, sr.Height), Theme.Accent,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.Right);
+            if (sortHover) // no background at rest, a light grey circle on hover (like the close button)
+                using (var p = Theme.Round(sr, sr.Height / 2f))
+                using (var b = new SolidBrush(Color.FromArgb(225, 230, 240))) g.FillPath(b, p);
+            Theme.DrawGlyph(g, newestFirst ? "\uE74A" : "\uE74B", iconSmall, sr, Theme.Accent);
 
             var cr = CloseRect();
             if (closeHover)
@@ -373,6 +471,7 @@ namespace Pasteboard
         public void ShowAt(Point cursor)
         {
             search.Text = "";
+            tab = TabAll; // every opening starts on "All"
             Reload();
 
             var wa = Screen.FromPoint(cursor).WorkingArea;
@@ -439,7 +538,16 @@ namespace Pasteboard
         {
             var source = app.Store.History;
             string q = search.Text.Trim();
-            view = q.Length >= MinQuery ? source.Where(c => c.Matches(q)).ToList() : source.ToList();
+            Array.Clear(tabCounts, 0, TabCount);
+            var inTab = new List<Clip>(source.Count);
+            foreach (var c in source)
+            {
+                tabCounts[TabAll]++;
+                int t = c.Kind == ClipKind.Image ? TabImages : InTab(c, TabLinks) ? TabLinks : TabText;
+                tabCounts[t]++;
+                if (tab == TabAll || tab == t) inTab.Add(c);
+            }
+            view = q.Length >= MinQuery ? inTab.Where(c => c.Matches(q)).ToList() : inTab;
             if (newestFirst) view.Reverse();
             list.AnchorBottom = !newestFirst;
 
@@ -580,6 +688,12 @@ namespace Pasteboard
                 case Keys.Control | Keys.Shift | Keys.C:
                     CopySelectedAndClose(true);
                     return true;
+                case Keys.Control | Keys.D1: SetTab(TabAll); return true;
+                case Keys.Control | Keys.D2: SetTab(TabImages); return true;
+                case Keys.Control | Keys.D3: SetTab(TabText); return true;
+                case Keys.Control | Keys.D4: SetTab(TabLinks); return true;
+                case Keys.Control | Keys.Tab: SetTab(tab + 1); return true;
+                case Keys.Control | Keys.Shift | Keys.Tab: SetTab(tab - 1); return true;
                 case Keys.F2:
                     if (Selected != null && Selected.Kind == ClipKind.Text) OpenEditor(Selected);
                     return true;
@@ -923,13 +1037,32 @@ namespace Pasteboard
         static bool LooksLikeUrl(string t) =>
             t.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || t.StartsWith("www.", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>A single-line web link or a file/folder path (C:\..., \\server\..., file://..., %APPDATA%\...).</summary>
+        static bool IsLinkText(string text)
+        {
+            string t = (text ?? "").Trim();
+            if (t.Length < 3 || t.Length > 2048 || t.IndexOf('\n') >= 0) return false;
+            return LooksLikeUrl(t) || LooksLikePath(t);
+        }
+
+        static bool LooksLikePath(string t)
+        {
+            t = t.Trim().Trim('"');
+            if (t.Length < 3) return false;
+            if (t.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return true;
+            if (t.StartsWith(@"\\") && char.IsLetterOrDigit(t[2])) return true;
+            if (char.IsLetter(t[0]) && t[1] == ':' && (t[2] == '\\' || t[2] == '/')) return true;
+            if (t[0] == '%' && t.IndexOf("%\\", 1, StringComparison.Ordinal) > 0) return true;
+            return false;
+        }
+
         static string KindGlyph(Clip c)
         {
             switch (c.Kind)
             {
                 case ClipKind.Files: return Theme.GFolder;
                 case ClipKind.Image: return Theme.GPhoto;
-                default: return LooksLikeUrl(c.Text.Trim()) ? Theme.GLink : Theme.GText;
+                default: return LooksLikeUrl(c.Text.Trim()) ? Theme.GLink : IsLinkText(c.Text) ? Theme.GFolder : Theme.GText;
             }
         }
 
@@ -939,7 +1072,7 @@ namespace Pasteboard
             {
                 case ClipKind.Files: return Color.FromArgb(255, 159, 10);
                 case ClipKind.Image: return Color.FromArgb(191, 90, 242);
-                default: return LooksLikeUrl(c.Text.Trim()) ? Color.FromArgb(48, 176, 199) : Theme.Accent;
+                default: return LooksLikeUrl(c.Text.Trim()) ? Color.FromArgb(48, 176, 199) : IsLinkText(c.Text) ? Color.FromArgb(255, 159, 10) : Theme.Accent;
             }
         }
 
