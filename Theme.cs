@@ -143,6 +143,8 @@ namespace Pasteboard
             {
                 e.TextColor = e.Item.Enabled ? Label : Secondary;
                 base.OnRenderItemText(e);
+                // the language switch is drawn here: the renderer is what paints our menu items for sure
+                if (e.Item is LanguageMenuItem li && e.Text == li.Text) li.PaintSwitch(e.Graphics);
             }
         }
 
@@ -259,6 +261,9 @@ namespace Pasteboard
             this.active = active;
             this.pick = pick;
             flags = new[] { Theme.FlagBitmap("uk", 22), Theme.FlagBitmap("en", 22) };
+            // reserve room on the right of the row: the menu sizes its shortcut column from this text
+            ShortcutKeyDisplayString = new string('\u00A0', 22);
+            ShowShortcutKeys = true;
         }
 
         int FlagW => flags[0].Width;
@@ -283,13 +288,6 @@ namespace Pasteboard
         {
             var sr = SegRect(i);
             return new System.Drawing.Rectangle(sr.X + (sr.Width - FlagW) / 2, sr.Y + (sr.Height - FlagW) / 2, FlagW, FlagW);
-        }
-
-        public override System.Drawing.Size GetPreferredSize(System.Drawing.Size constrainingSize)
-        {
-            var sz = base.GetPreferredSize(constrainingSize);
-            sz.Width += SegW * Codes.Length + 4 + RightPad + 8;
-            return sz;
         }
 
         int FlagAt(System.Drawing.Point p)
@@ -319,10 +317,9 @@ namespace Pasteboard
             pick(code);
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        public void PaintSwitch(System.Drawing.Graphics g)
         {
-            base.OnPaint(e);
-            var g = e.Graphics;
+            var oldSmooth = g.SmoothingMode;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             var t = TrackRect();
             using (var path = Theme.Round(t, t.Height / 2f))
@@ -349,6 +346,7 @@ namespace Pasteboard
                         g.DrawImage(flags[i], fr, 0, 0, flags[i].Width, flags[i].Height, System.Drawing.GraphicsUnit.Pixel, ia);
                     }
             }
+            g.SmoothingMode = oldSmooth;
         }
     }
 }

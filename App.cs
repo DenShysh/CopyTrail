@@ -136,6 +136,9 @@ namespace Pasteboard
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Store.ClearHistory();
             }, Theme.Danger));
+            settings.DropDownItems.Add(new ToolStripSeparator());
+            var v = typeof(PasteboardApp).Assembly.GetName().Version;
+            settings.DropDownItems.Add(new ToolStripMenuItem($"PasteL {v.Major}.{v.Minor}.{v.Build}") { Enabled = false });
             menu.Items.Add(settings);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Theme.Item(L.T("Вихід", "Exit"), Theme.GClose, (s, e) => ExitThread()));
