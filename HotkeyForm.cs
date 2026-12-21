@@ -110,7 +110,9 @@ namespace Pasteboard
             comboFont = Theme.Ui(15f, FontStyle.Bold);
             iconFont = Theme.Icon(14f);
             btnFont = Theme.Ui(9.75f);
-            ClientSize = new Size((int)(420 * s), (int)(250 * s));
+            // height follows the measured text, so wrapped lines (either language, any DPI) never overlap
+            ClientSize = new Size((int)(460 * s), 100);
+            ClientSize = new Size(ClientSize.Width, LayoutHeight());
 
             MouseMove += (o, e) =>
             {
@@ -126,6 +128,21 @@ namespace Pasteboard
             };
         }
 
+        static string Hint => L.T("Натисніть нову комбінацію клавіш, наприклад Ctrl+Shift+Space.", "Press a new key combination, for example Ctrl+Shift+Space.");
+        static string Rule => L.T("Потрібна клавіша Ctrl, Alt або Win разом зі звичайною клавішею.", "Needs Ctrl, Alt or Win together with an ordinary key.");
+        const TextFormatFlags Wrap = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
+        int Pad => (int)(20 * s);
+        int TextW => CardRect.Width - Pad * 2;
+        int TextH(string t) => TextRenderer.MeasureText(t, textFont, new Size(TextW, 0), Wrap).Height;
+        int NoteH => Math.Max(TextH(Rule), TextH(L.T("Ctrl+Shift+Space вже зайнята іншою програмою. Оберіть іншу комбінацію.", "Ctrl+Shift+Space is already used by another app. Choose another combination.")));
+
+        int LayoutHeight()
+        {
+            int card = (int)(16 * s) + titleFont.Height + (int)(6 * s) + TextH(Hint) + (int)(14 * s) + (int)(48 * s)
+                     + (int)(10 * s) + NoteH + (int)(18 * s) + (int)(34 * s) + Pad;
+            return card + (int)(24 * s);
+        }
+
         Rectangle CardRect => new Rectangle((int)(12 * s), (int)(12 * s), ClientSize.Width - (int)(24 * s), ClientSize.Height - (int)(24 * s));
 
         protected override void OnPaint(PaintEventArgs e)
@@ -134,18 +151,18 @@ namespace Pasteboard
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var card = CardRect;
             Theme.GlassCard(g, card, 12 * s, Theme.Card, Theme.Rim, true);
-            int pad = (int)(18 * s);
-            int x = card.X + pad, w = card.Width - pad * 2, y = card.Y + (int)(14 * s);
+            int pad = Pad;
+            int x = card.X + pad, w = TextW, y = card.Y + (int)(16 * s);
 
             var ir = new Rectangle(x, y, (int)(24 * s), titleFont.Height);
             Theme.DrawGlyph(g, "\uE765", iconFont, ir, Theme.Accent); // keyboard
             TextRenderer.DrawText(g, L.T("Гаряча клавіша", "Hotkey"), titleFont, new Point(ir.Right + (int)(6 * s), y), Theme.Label);
-            y += titleFont.Height + (int)(4 * s);
-            TextRenderer.DrawText(g, L.T("Натисніть нову комбінацію клавіш (наприклад, Ctrl+Shift+Space).", "Press a new key combination (for example, Ctrl+Shift+Space)."),
-                textFont, new Rectangle(x, y, w, textFont.Height * 2), Theme.Secondary, TextFormatFlags.WordBreak);
-            y += textFont.Height + (int)(12 * s);
+            y += titleFont.Height + (int)(6 * s);
+            int hh = TextH(Hint);
+            TextRenderer.DrawText(g, Hint, textFont, new Rectangle(x, y, w, hh), Theme.Secondary, Wrap);
+            y += hh + (int)(14 * s);
 
-            var box = new Rectangle(x, y, w, (int)(44 * s));
+            var box = new Rectangle(x, y, w, (int)(48 * s));
             using (var p = Theme.Round(box, box.Height / 2f))
             {
                 using (var b = new SolidBrush(Color.White)) g.FillPath(b, p);
@@ -153,14 +170,14 @@ namespace Pasteboard
             }
             string combo = liveMods != 0 ? Hotkey.ModsText(liveMods) + "+…" : current.ToString();
             TextRenderer.DrawText(g, combo, comboFont, box, Theme.Label, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
-            y = box.Bottom + (int)(8 * s);
+            y = box.Bottom + (int)(10 * s);
 
-            string note = error ?? L.T("Потрібна клавіша Ctrl, Alt або Win разом зі звичайною клавішею.", "Needs Ctrl, Alt or Win together with an ordinary key.");
-            TextRenderer.DrawText(g, note, textFont, new Rectangle(x, y, w, textFont.Height * 2 + 2), error != null ? Theme.Danger : Theme.Secondary, TextFormatFlags.WordBreak);
+            string note = error ?? Rule;
+            TextRenderer.DrawText(g, note, textFont, new Rectangle(x, y, w, NoteH), error != null ? Theme.Danger : Theme.Secondary, Wrap);
 
             // buttons: [Default] ........ [Cancel] [Save]
             buttons.Clear();
-            int bh = (int)(32 * s), by = card.Bottom - pad + (int)(4 * s) - bh, gap = (int)(8 * s);
+            int bh = (int)(34 * s), by = card.Bottom - pad - bh, gap = (int)(8 * s);
             int BW(string t) => TextRenderer.MeasureText(t, btnFont).Width + (int)(28 * s);
             string tDef = L.T("За замовчуванням", "Default"), tCancel = L.T("Скасувати", "Cancel"), tSave = L.T("Зберегти", "Save");
             var rSave = new Rectangle(card.Right - pad - BW(tSave), by, BW(tSave), bh);
