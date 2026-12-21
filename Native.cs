@@ -7,6 +7,8 @@ namespace Pasteboard
     static class Native
     {
         public const int WM_CLIPBOARDUPDATE = 0x031D;
+        public const int WM_HOTKEY = 0x0312;
+        public const int MOD_NOREPEAT = 0x4000;
         public const int WH_MOUSE_LL = 14;
         public const int WM_MOUSEMOVE = 0x0200;
         public const int WM_MBUTTONDOWN = 0x0207;
@@ -26,6 +28,13 @@ namespace Pasteboard
             public uint mouseData, flags, time;
             public IntPtr dwExtraInfo;
         }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool RegisterHotKey(IntPtr hWnd, int id, int fsModifiers, int vk);
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+        [DllImport("user32.dll")]
+        public static extern short GetKeyState(int nVirtKey);
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool AddClipboardFormatListener(IntPtr hwnd);

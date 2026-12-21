@@ -46,6 +46,8 @@ namespace Pasteboard
         public const string GClipboard = "";
         public const string GGlobe = "";
         public const string GEdit = "\uE70F";
+        public const string GSettings = "\uE713";
+        public const string GKeyboard = "\uE765";
 
         static string Pick(params string[] names)
         {
@@ -194,6 +196,39 @@ namespace Pasteboard
                 appIconPx = px;
             }
             return appIconBmp;
+        }
+
+        /// <summary>Small flag for the language menu: uk = Ukraine, en = United Kingdom (simplified).</summary>
+        public static Bitmap FlagBitmap(string code, int px = 16)
+        {
+            var bmp = new Bitmap(px, px);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                int h = (int)Math.Round(px * 0.7);
+                var r = new Rectangle(0, (px - h) / 2, px, h);
+                using (var clip = Round(new RectangleF(r.X, r.Y, r.Width - 0.5f, r.Height - 0.5f), 2f))
+                {
+                    g.SetClip(clip);
+                    if (code == "uk")
+                    {
+                        using (var b = new SolidBrush(Color.FromArgb(0, 87, 183))) g.FillRectangle(b, r.X, r.Y, r.Width, r.Height / 2f);
+                        using (var b = new SolidBrush(Color.FromArgb(255, 215, 0))) g.FillRectangle(b, r.X, r.Y + r.Height / 2f, r.Width, r.Height / 2f);
+                    }
+                    else
+                    {
+                        using (var b = new SolidBrush(Color.FromArgb(1, 33, 105))) g.FillRectangle(b, r);
+                        using (var w = new Pen(Color.White, px / 5f)) { g.DrawLine(w, r.Left, r.Top, r.Right, r.Bottom); g.DrawLine(w, r.Left, r.Bottom, r.Right, r.Top); }
+                        using (var red = new Pen(Color.FromArgb(200, 16, 46), px / 12f)) { g.DrawLine(red, r.Left, r.Top, r.Right, r.Bottom); g.DrawLine(red, r.Left, r.Bottom, r.Right, r.Top); }
+                        float cx = r.Left + r.Width / 2f, cy = r.Top + r.Height / 2f;
+                        using (var w = new SolidBrush(Color.White)) { g.FillRectangle(w, cx - px / 6f, r.Top, px / 3f, r.Height); g.FillRectangle(w, r.Left, cy - px / 6f, r.Width, px / 3f); }
+                        using (var red = new SolidBrush(Color.FromArgb(200, 16, 46))) { g.FillRectangle(red, cx - px / 10f, r.Top, px / 5f, r.Height); g.FillRectangle(red, r.Left, cy - px / 10f, r.Width, px / 5f); }
+                    }
+                    g.ResetClip();
+                    using (var pen = new Pen(Color.FromArgb(60, 0, 0, 0))) g.DrawPath(pen, clip);
+                }
+            }
+            return bmp;
         }
 
         public static ToolStripMenuItem Item(string text, string glyph, EventHandler onClick, Color? color = null)

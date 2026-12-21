@@ -53,7 +53,9 @@ namespace Pasteboard
         readonly NotifyIcon tray;
         readonly PopupForm popup;
         readonly int myPid = Process.GetCurrentProcess().Id;
-        ToolStripMenuItem pauseItem, autostartItem;
+        ToolStripMenuItem pauseItem, autostartItem, openItem;
+        public Hotkey Hotkey;
+        const int HotkeyId = 1;
         public bool Paused;
         System.Windows.Forms.Timer updateTimer;
 
@@ -101,31 +103,43 @@ namespace Pasteboard
                 catch { icon = SystemIcons.Application; }
             }
 
+            Hotkey = Hotkey.Parse(Settings.Str("Hotkey", ""));
+            RegisterHotkey(Hotkey);
+
+            // Tray menu, organised like Snaphint: main action, pause, Settings ▸, Exit
             var menu = Theme.NewMenu();
-            menu.Items.Add(Theme.Item(L.T("Відкрити", "Open"), Theme.GClipboard, (s, e) => ShowPopup(Cursor.Position)));
+            openItem = Theme.Item("", Theme.GClipboard, (s, e) => ShowPopup(Cursor.Position));
+            menu.Items.Add(openItem);
             pauseItem = Theme.Item(L.T("Пауза запису", "Pause recording"), Theme.GPause, (s, e) => { Paused = !Paused; pauseItem.Checked = Paused; UpdateTrayText(); });
             menu.Items.Add(pauseItem);
+
+            var settings = Theme.Item(L.T("Налаштування", "Settings"), Theme.GSettings, null);
+            settings.DropDown = Theme.NewMenu();
+            settings.DropDownItems.Add(Theme.Item(L.T("Гаряча клавіша…", "Hotkey…"), Theme.GKeyboard, (s, e) => EditHotkey()));
+            var lang = Theme.Item("Мова / Language", Theme.GGlobe, null);
+            lang.DropDown = Theme.NewMenu();
+            foreach (var opt in new[] { ("auto", L.T("Як у Windows", "Same as Windows")), ("uk", "Українська"), ("en", "English") })
+            {
+                var code = opt.Item1;
+                var it = new ToolStripMenuItem(opt.Item2, code == "auto" ? Theme.GlyphBitmap(Theme.GGlobe, Theme.Label) : Theme.FlagBitmap(code)) { Checked = L.Setting == code, Padding = new Padding(0, 3, 0, 3) };
+                it.Click += (s, e) => SetLanguage(code);
+                lang.DropDownItems.Add(it);
+            }
+            settings.DropDownItems.Add(lang);
+            settings.DropDownItems.Add(new ToolStripSeparator());
             if (!Packaged.IsPackaged) MigrateAutostart();
             autostartItem = Theme.Item(L.T("Запускати з Windows", "Start with Windows"), Theme.GPower, (s, e) => ToggleAutostart());
             autostartItem.Checked = AutostartEnabled();
-            menu.Items.Add(autostartItem);
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(Theme.Item(L.T("Відкрити теку з даними", "Open data folder"), Theme.GFolder, (s, e) => Process.Start("explorer.exe", "\"" + Store.Dir + "\"")));
-            menu.Items.Add(Theme.Item(L.T("Очистити історію…", "Clear history…"), Theme.GDelete, (s, e) =>
+            settings.DropDownItems.Add(autostartItem);
+            settings.DropDownItems.Add(new ToolStripSeparator());
+            settings.DropDownItems.Add(Theme.Item(L.T("Відкрити теку з даними", "Open data folder"), Theme.GFolder, (s, e) => Process.Start("explorer.exe", "\"" + Store.Dir + "\"")));
+            settings.DropDownItems.Add(Theme.Item(L.T("Очистити історію…", "Clear history…"), Theme.GDelete, (s, e) =>
             {
                 if (MessageBox.Show(L.T("Видалити всю історію?", "Delete the whole history?"), "PasteL",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Store.ClearHistory();
             }, Theme.Danger));
-            var lang = Theme.Item("Мова / Language", Theme.GGlobe, null);
-            foreach (var opt in new[] { ("auto", L.T("Як у Windows", "Same as Windows")), ("uk", "Українська"), ("en", "English") })
-            {
-                var code = opt.Item1;
-                var it = new ToolStripMenuItem(opt.Item2) { Checked = L.Setting == code };
-                it.Click += (s, e) => SetLanguage(code);
-                lang.DropDownItems.Add(it);
-            }
-            menu.Items.Add(lang);
+            menu.Items.Add(settings);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Theme.Item(L.T("Вихід", "Exit"), Theme.GClose, (s, e) => ExitThread()));
 
@@ -138,7 +152,7 @@ namespace Pasteboard
             }
 
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowPopup(Cursor.Position); };
-            UpdateTrayText();
+            UpdateHotkeyTexts();
             WelcomeOnFirstRun();
         }
 
@@ -159,8 +173,8 @@ namespace Pasteboard
                 var wa = Screen.PrimaryScreen.WorkingArea;
                 ShowPopup(new Point(wa.Left + wa.Width / 2, wa.Top + wa.Height / 2));
                 tray.ShowBalloonTip(6000, "PasteL",
-                    L.T("PasteL працює в треї та запам'ятовує все, що ви копіюєте. Щоб відкрити список, затисніть колесо миші на 1 секунду або клацніть іконку.",
-                        "PasteL runs in the tray and remembers everything you copy. To open the list, hold the mouse wheel for 1 second or click the icon."),
+                    L.T($"PasteL працює в треї та запам'ятовує все, що ви копіюєте. Щоб відкрити список, натисніть {Hotkey}, затисніть колесо миші на 1 секунду або клацніть іконку.",
+                        $"PasteL runs in the tray and remembers everything you copy. To open the list, press {Hotkey}, hold the mouse wheel for 1 second or click the icon."),
                     ToolTipIcon.Info);
             };
             t.Start();
@@ -187,14 +201,59 @@ namespace Pasteboard
 
         void UpdateTrayText()
         {
-            tray.Text = Paused ? L.T("PasteL — пауза", "PasteL — paused") : L.T("PasteL — затисни колесо миші на 1 с", "PasteL — hold the mouse wheel for 1 s");
+            string t = Paused ? L.T("PasteL — пауза", "PasteL — paused") : L.T($"PasteL — {Hotkey} або затисни колесо миші", $"PasteL — {Hotkey} or hold the mouse wheel");
+            tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;
+        }
+
+        void UpdateHotkeyTexts()
+        {
+            openItem.Text = L.T("Історія", "History") + $" ({Hotkey})";
+            UpdateTrayText();
         }
 
         public void ShowPopup(Point at) => popup.ShowAt(at);
 
+        // ---------- global hotkey ----------
+        bool RegisterHotkey(Hotkey h) => Native.RegisterHotKey(listener.Handle, HotkeyId, h.Mods | Native.MOD_NOREPEAT, (int)h.Key);
+        void UnregisterHotkey() => Native.UnregisterHotKey(listener.Handle, HotkeyId);
+
+        void OnHotkey()
+        {
+            if (popup.Visible) popup.HideNow();
+            else ShowPopup(Cursor.Position);
+        }
+
+        HotkeyForm hotkeyForm;
+        void EditHotkey()
+        {
+            if (hotkeyForm != null && !hotkeyForm.IsDisposed) { hotkeyForm.Activate(); return; }
+            popup.HideNow();
+            var old = Hotkey;
+            UnregisterHotkey(); // so pressing the current combination reaches the dialog
+            bool applied = false;
+            hotkeyForm = new HotkeyForm(old, h =>
+            {
+                if (!RegisterHotkey(h)) return false;
+                applied = true;
+                Hotkey = h;
+                Settings.SetStr("Hotkey", h.Serialize());
+                Settings.Save();
+                UpdateHotkeyTexts();
+                return true;
+            });
+            hotkeyForm.FormClosed += (s, e) =>
+            {
+                if (!applied) RegisterHotkey(old);
+                hotkeyForm = null;
+            };
+            hotkeyForm.Show();
+            Native.ForceForeground(hotkeyForm.Handle);
+        }
+
         protected override void ExitThreadCore()
         {
             updateTimer?.Stop();
+            UnregisterHotkey();
             hook.Dispose();
             listener.Dispose();
             tray.Visible = false;
@@ -528,6 +587,7 @@ namespace Pasteboard
             protected override void WndProc(ref Message m)
             {
                 if (m.Msg == Native.WM_CLIPBOARDUPDATE) app.OnClipboardChanged();
+                else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == HotkeyId) app.OnHotkey();
                 else if (m.Msg == Program.ShowMeMessage && Program.ShowMeMessage != 0) app.ShowPopup(Cursor.Position);
                 base.WndProc(ref m);
             }
