@@ -241,3 +241,86 @@ namespace Pasteboard
         }
     }
 }
+
+namespace Pasteboard
+{
+    /// <summary>Menu row "Мова / Language" with the UA and GB flags on its right; the active one is framed.
+    /// Clicking a flag picks that language, clicking the rest of the row picks the other one.</summary>
+    class LanguageMenuItem : ToolStripMenuItem
+    {
+        static readonly string[] Codes = { "uk", "en" };
+        readonly string active;
+        readonly Action<string> pick;
+        readonly System.Drawing.Bitmap[] flags;
+        int hover = -1;
+
+        public LanguageMenuItem(string text, System.Drawing.Image image, string active, Action<string> pick) : base(text, image)
+        {
+            this.active = active;
+            this.pick = pick;
+            flags = new[] { Theme.FlagBitmap("uk", 22), Theme.FlagBitmap("en", 22) };
+        }
+
+        int FlagW => flags[0].Width;
+        int Gap => 6;
+        int RightPad => 14;
+
+        System.Drawing.Rectangle FlagRect(int i)
+        {
+            int right = Width - RightPad - (Codes.Length - 1 - i) * (FlagW + Gap);
+            return new System.Drawing.Rectangle(right - FlagW, (Height - FlagW) / 2, FlagW, FlagW);
+        }
+
+        public override System.Drawing.Size GetPreferredSize(System.Drawing.Size constrainingSize)
+        {
+            var sz = base.GetPreferredSize(constrainingSize);
+            sz.Width += Codes.Length * (FlagW + Gap) + RightPad;
+            return sz;
+        }
+
+        int FlagAt(System.Drawing.Point p)
+        {
+            for (int i = 0; i < Codes.Length; i++) if (System.Drawing.Rectangle.Inflate(FlagRect(i), 3, 4).Contains(p)) return i;
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int h = FlagAt(e.Location);
+            if (h != hover) { hover = h; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (hover >= 0) { hover = -1; Invalidate(); }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            int i = FlagAt(e.Location);
+            string code = i >= 0 ? Codes[i] : (active == "uk" ? "en" : "uk");
+            base.OnMouseUp(e);
+            pick(code);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            for (int i = 0; i < Codes.Length; i++)
+            {
+                var r = FlagRect(i);
+                bool on = Codes[i] == active;
+                var fr = new System.Drawing.RectangleF(r.X - 2.5f, r.Y + r.Height * 0.15f - 2.5f, r.Width + 4f, r.Height * 0.7f + 4f);
+                if (on || i == hover)
+                    using (var path = Theme.Round(fr, 4f))
+                    using (var pen = new System.Drawing.Pen(on ? Theme.Accent : Theme.Rim, on ? 2f : 1.5f))
+                        g.DrawPath(pen, path);
+                g.DrawImage(flags[i], r);
+            }
+        }
+    }
+}

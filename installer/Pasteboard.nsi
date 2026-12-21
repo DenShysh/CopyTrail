@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !define APP      "PasteL"
-!define VERSION  "1.4.7"
+!define VERSION  "1.4.8"
 !define EXE      "PasteL.exe"
 !define UNINST   "Software\Microsoft\Windows\CurrentVersion\Uninstall\PasteL"
 !define OLDUNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pasteboard"

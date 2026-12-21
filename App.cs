@@ -116,15 +116,12 @@ namespace Pasteboard
             var settings = Theme.Item(L.T("Налаштування", "Settings"), Theme.GSettings, null);
             settings.DropDown = Theme.NewMenu();
             settings.DropDownItems.Add(Theme.Item(L.T("Гаряча клавіша…", "Hotkey…"), Theme.GKeyboard, (s, e) => EditHotkey()));
-            var lang = Theme.Item("Мова / Language", Theme.GGlobe, null);
-            lang.DropDown = Theme.NewMenu();
-            foreach (var opt in new[] { ("auto", L.T("Як у Windows", "Same as Windows")), ("uk", "Українська"), ("en", "English") })
+            // one row with two flags on the right, like Snaphint: the active language is framed, a click on a flag switches
+            var lang = new LanguageMenuItem("Мова / Language", Theme.GlyphBitmap(Theme.GGlobe, Theme.Label), L.En ? "en" : "uk", code =>
             {
-                var code = opt.Item1;
-                var it = new ToolStripMenuItem(opt.Item2, code == "auto" ? Theme.GlyphBitmap(Theme.GGlobe, Theme.Label) : Theme.FlagBitmap(code)) { Checked = L.Setting == code, Padding = new Padding(0, 3, 0, 3) };
-                it.Click += (s, e) => SetLanguage(code);
-                lang.DropDownItems.Add(it);
-            }
+                if (code == (L.En ? "en" : "uk")) return;
+                SetLanguage(code);
+            }) { Padding = new Padding(0, 3, 0, 3) };
             settings.DropDownItems.Add(lang);
             settings.DropDownItems.Add(new ToolStripSeparator());
             if (!Packaged.IsPackaged) MigrateAutostart();
