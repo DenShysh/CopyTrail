@@ -8,7 +8,7 @@
     <RootNamespace>Pasteboard</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.4.6</Version>
+    <Version>1.4.7</Version>
     <Product>PasteL</Product>
     <Description>Lightweight clipboard history manager</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -19,5 +19,10 @@
     <Reference Include="System.Drawing" />
     <Reference Include="Microsoft.CSharp" />
     <EmbeddedResource Include="app.ico" LogicalName="Pasteboard.app.ico" />
+    <!-- WinRT metadata for the Store (MSIX) build: autostart via StartupTask, package LocalFolder.
+         Resolved from Windows at run time; nothing is copied next to the exe. -->
+    <Reference Include="Windows.Foundation"><HintPath>$(WINDIR)\System32\WinMetadata\Windows.Foundation.winmd</HintPath><Private>false</Private></Reference>
+    <Reference Include="Windows.ApplicationModel"><HintPath>$(WINDIR)\System32\WinMetadata\Windows.ApplicationModel.winmd</HintPath><Private>false</Private></Reference>
+    <Reference Include="Windows.Storage"><HintPath>$(WINDIR)\System32\WinMetadata\Windows.Storage.winmd</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>

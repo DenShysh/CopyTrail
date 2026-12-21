@@ -18,10 +18,16 @@ namespace Pasteboard
         public static readonly int ShowMeMessage = (int)Native.RegisterWindowMessage("Pasteboard.ShowMe.v1");
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             using (var mutex = new Mutex(true, "Pasteboard.SingleInstance.v1", out bool first))
             {
+                // Restart after a language change (Store build): wait for the old instance to let go.
+                if (!first && Array.IndexOf(args, "--restart") >= 0)
+                {
+                    try { first = mutex.WaitOne(10000); }
+                    catch (AbandonedMutexException) { first = true; }
+                }
                 if (!first)
                 {
                     // already running: ask it to show the window
@@ -99,7 +105,7 @@ namespace Pasteboard
             menu.Items.Add(Theme.Item(L.T("Відкрити", "Open"), Theme.GClipboard, (s, e) => ShowPopup(Cursor.Position)));
             pauseItem = Theme.Item(L.T("Пауза запису", "Pause recording"), Theme.GPause, (s, e) => { Paused = !Paused; pauseItem.Checked = Paused; UpdateTrayText(); });
             menu.Items.Add(pauseItem);
-            MigrateAutostart();
+            if (!Packaged.IsPackaged) MigrateAutostart();
             autostartItem = Theme.Item(L.T("Запускати з Windows", "Start with Windows"), Theme.GPower, (s, e) => ToggleAutostart());
             autostartItem.Checked = AutostartEnabled();
             menu.Items.Add(autostartItem);
@@ -124,12 +130,40 @@ namespace Pasteboard
             menu.Items.Add(Theme.Item(L.T("Вихід", "Exit"), Theme.GClose, (s, e) => ExitThread()));
 
             tray = new NotifyIcon { Icon = icon, ContextMenuStrip = menu, Visible = true };
-            updateTimer = new System.Windows.Forms.Timer { Interval = 3000 };
-            updateTimer.Tick += (s, e) => CheckForUpdate();
-            updateTimer.Start();
+            if (!Packaged.IsPackaged) // the Store updates the packaged app; its folder is read-only anyway
+            {
+                updateTimer = new System.Windows.Forms.Timer { Interval = 3000 };
+                updateTimer.Tick += (s, e) => CheckForUpdate();
+                updateTimer.Start();
+            }
 
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowPopup(Cursor.Position); };
             UpdateTrayText();
+            WelcomeOnFirstRun();
+        }
+
+        /// <summary>
+        /// A fresh install has no window to show, only a tray icon: on the very first start (empty history, never
+        /// welcomed) open the list and say how to call it, so the user (or a Store tester) sees PasteL started.
+        /// </summary>
+        void WelcomeOnFirstRun()
+        {
+            if (Settings.Int("Welcomed", 0) != 0 || Store.History.Count > 0) return;
+            Settings.Set("Welcomed", 1);
+            Settings.Save();
+            var t = new System.Windows.Forms.Timer { Interval = 600 };
+            t.Tick += (s, e) =>
+            {
+                t.Stop();
+                t.Dispose();
+                var wa = Screen.PrimaryScreen.WorkingArea;
+                ShowPopup(new Point(wa.Left + wa.Width / 2, wa.Top + wa.Height / 2));
+                tray.ShowBalloonTip(6000, "PasteL",
+                    L.T("PasteL працює в треї та запам'ятовує все, що ви копіюєте. Щоб відкрити список, затисніть колесо миші на 1 секунду або клацніть іконку.",
+                        "PasteL runs in the tray and remembers everything you copy. To open the list, hold the mouse wheel for 1 second or click the icon."),
+                    ToolTipIcon.Info);
+            };
+            t.Start();
         }
 
         /// <summary>Saves the language and restarts PasteL so every window is rebuilt in it.</summary>
@@ -138,6 +172,14 @@ namespace Pasteboard
             if (code == L.Setting) return;
             Settings.SetStr("Language", code);
             Settings.Save();
+            if (Packaged.IsPackaged)
+            {
+                // Store build: no cmd.exe (a blocked executable for Store packages). The new instance
+                // starts inside the same package and waits for this one to release the mutex.
+                Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--restart") { UseShellExecute = false });
+                ExitThread();
+                return;
+            }
             string exe = Application.ExecutablePath;
             Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 2 127.0.0.1 >nul & start \"\" \"{exe}\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
             ExitThread();
@@ -182,12 +224,26 @@ namespace Pasteboard
 
         bool AutostartEnabled()
         {
+            if (Packaged.IsPackaged) return Packaged.StartupEnabled;
             using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
                 return k?.GetValue(Store.AppName) is string s && s.IndexOf(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         void ToggleAutostart()
         {
+            if (Packaged.IsPackaged)
+            {
+                bool ok;
+                try { ok = Packaged.SetStartup(!AutostartEnabled()); }
+                catch { ok = false; }
+                if (!ok && MessageBox.Show(
+                        L.T("Windows не дозволяє PasteL вмикати автозапуск самостійно (його вимкнено в налаштуваннях). Відкрити «Параметри → Програми → Автозавантаження»?",
+                            "Windows doesn't let PasteL turn autostart on by itself (it was turned off in Settings). Open Settings → Apps → Startup?"),
+                        "PasteL", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                    try { Process.Start("ms-settings:startupapps"); } catch { }
+                autostartItem.Checked = AutostartEnabled();
+                return;
+            }
             using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
             {
                 if (AutostartEnabled()) k.DeleteValue(Store.AppName, false);

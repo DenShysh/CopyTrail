@@ -100,7 +100,8 @@ namespace Pasteboard
 
         public Store()
         {
-            Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName);
+            // Store build: the package's own folder (removed with the app, and visible to "Open data folder").
+            Dir = Packaged.LocalFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName);
             Directory.CreateDirectory(Dir);
             Directory.CreateDirectory(ImgDir);
         }
