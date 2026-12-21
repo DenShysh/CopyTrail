@@ -1,0 +1,117 @@
+# Builds PasteL and publishes a GitHub release whenever a tag like v1.4.112 is pushed.
+#
+# Every release carries exactly three files:
+#   PasteL-Portable.exe          portable build, no version in the name
+#   PasteL-Setup.exe             installer, no version in the name
+#   PasteL-Setup-<version>.exe   the same installer, with the version
+# The two unversioned names are fixed: the site links to
+#   https://github.com/DenShysh/PasteL/releases/latest/download/PasteL-Portable.exe
+#   https://github.com/DenShysh/PasteL/releases/latest/download/PasteL-Setup.exe
+# Never rename them.
+#
+# Release text: release-notes/notes-v<version>.md (starts with "### Що нового" and
+# "### What's new"), then the download block below, then GitHub's generated "What's Changed".
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # on pull requests only build and check the three files, publish nothing
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version from tag
+        id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            V=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Pasteboard.csproj)
+            echo "version=$V" >> "$GITHUB_OUTPUT"
+            echo "not a tag, test build of $V"
+            exit 0
+          fi
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          CSPROJ=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Pasteboard.csproj)
+          NSI=$(sed -n 's:^!define VERSION *"\(.*\)".*:\1:p' installer/Pasteboard.nsi)
+          echo "tag=$VERSION csproj=$CSPROJ nsi=$NSI"
+          if [ "$CSPROJ" != "$VERSION" ] || [ "$NSI" != "$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version in Pasteboard.csproj ($CSPROJ) and installer/Pasteboard.nsi ($NSI)"
+            exit 1
+          fi
+
+      - name: Build app
+        run: dotnet build -c Release Pasteboard.csproj
+
+      - name: Build installer
+        run: |
+          MAKENSIS="/c/Program Files (x86)/NSIS/makensis.exe"
+          if [ ! -f "$MAKENSIS" ]; then
+            choco install nsis -y --no-progress
+          fi
+          "$MAKENSIS" installer/Pasteboard.nsi
+
+      - name: Collect the three release files
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          mkdir dist
+          cp bin/Release/net48/PasteL.exe dist/PasteL-Portable.exe
+          cp "installer/PasteL-Setup-$V.exe" "dist/PasteL-Setup-$V.exe"
+          cp "installer/PasteL-Setup-$V.exe" dist/PasteL-Setup.exe
+          ls -l dist
+
+      - name: Write release text
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          NOTES="release-notes/notes-v$V.md"
+          : > body.md
+          if [ -f "$NOTES" ]; then
+            # keep only the "Що нового" / "What's new" part; the rest is added below
+            sed -e '/^\*\*Завантажити/,$d' -e '/^## What.s Changed/,$d' "$NOTES" >> body.md
+            echo >> body.md
+          else
+            echo "::warning::$NOTES not found, the release starts with the download block"
+          fi
+          cat >> body.md <<'TXT'
+          **Завантажити / Download** (Windows 10/11, без прав адміністратора / no admin rights needed):
+          - `PasteL-Setup.exe`: інсталятор з ярликом у «Пуск» і автозапуском / installer with a Start menu shortcut and autostart.
+          - `PasteL-Portable.exe`: портативна версія, встановлювати не треба, просто запусти файл / portable version, no installation needed, just run the file.
+
+          Якщо Windows SmartScreen попередить про невідомого видавця, натисни «Докладніше» → «Виконати однаково». / If Windows SmartScreen warns about an unknown publisher, click "More info" → "Run anyway".
+          TXT
+          cat body.md
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          TAG="$GITHUB_REF_NAME"
+          FILES=(dist/PasteL-Portable.exe dist/PasteL-Setup.exe "dist/PasteL-Setup-$V.exe")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # release was made by hand first: keep its text if it has one, replace the files
+            if [ -z "$(gh release view "$TAG" --json body -q .body)" ]; then
+              gh release edit "$TAG" --notes-file body.md
+            fi
+            gh release view "$TAG" --json assets -q '.assets[].name' | while read -r name; do
+              case "$name" in
+                PasteL-Portable.exe|PasteL-Setup.exe|"PasteL-Setup-$V.exe") ;;
+                *) echo "removing extra file $name"; gh release delete-asset "$TAG" "$name" -y ;;
+              esac
+            done
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            gh release create "$TAG" "${FILES[@]}" --title "PasteL $V" --notes-file body.md --generate-notes --latest
+          fi

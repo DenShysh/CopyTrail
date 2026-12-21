@@ -17,8 +17,10 @@ _Paste + List: список усього скопійованого. До вер
 
 Останню версію можна взяти на сторінці [Releases](../../releases/latest):
 
-- `PasteL-Setup-1.3.2.exe` — інсталятор (без прав адміністратора, ярлик у «Пуск», автозапуск за бажанням);
-- `PasteL.exe` — портативна версія, один файл.
+- [`PasteL-Setup.exe`](../../releases/latest/download/PasteL-Setup.exe): інсталятор (без прав адміністратора, ярлик у «Пуск», автозапуск за бажанням);
+- [`PasteL-Portable.exe`](../../releases/latest/download/PasteL-Portable.exe): портативна версія. Встановлювати не треба: це один файл, просто запусти його з будь-якої папки чи флешки.
+
+У кожному релізі є також `PasteL-Setup-<версія>.exe`, той самий інсталятор із номером версії в назві.
 
 ## Можливості
 
@@ -101,3 +103,13 @@ dotnet build -c Release Pasteboard.csproj
 ```
 
 Інсталятор збирається через [NSIS](https://nsis.sourceforge.io/) зі скрипту `installer/Pasteboard.nsi` (після збірки в Release): `makensis installer/Pasteboard.nsi`.
+
+### Релізи
+
+Релізи збирає GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)). Щоб випустити версію:
+
+1. Підняти `<Version>` у `Pasteboard.csproj` і `VERSION` в `installer/Pasteboard.nsi` (однаково).
+2. Додати `release-notes/notes-v<версія>.md` з розділами `### Що нового` і `### What's new`.
+3. Запушити тег `v<версія>`, наприклад `git tag v1.4.112 && git push origin v1.4.112`.
+
+Workflow сам створить реліз рівно з трьома файлами: `PasteL-Portable.exe`, `PasteL-Setup.exe` і `PasteL-Setup-<версія>.exe`. Назви без версії не змінюються, тому посилання `releases/latest/download/PasteL-Portable.exe` і `releases/latest/download/PasteL-Setup.exe` завжди віддають найновішу версію.
