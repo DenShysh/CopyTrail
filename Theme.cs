@@ -260,21 +260,21 @@ namespace Pasteboard
         {
             this.active = active;
             this.pick = pick;
-            flags = new[] { Theme.FlagBitmap("uk", 22), Theme.FlagBitmap("en", 22) };
+            flags = new[] { Theme.FlagBitmap("uk", 16), Theme.FlagBitmap("en", 16) };
             // reserve room on the right of the row: the menu sizes its shortcut column from this text
-            ShortcutKeyDisplayString = new string('\u00A0', 22);
+            ShortcutKeyDisplayString = new string('\u00A0', 16);
             ShowShortcutKeys = true;
         }
 
         int FlagW => flags[0].Width;
-        int SegW => FlagW + 8;
+        int SegW => FlagW + 6;
         int Gap => 0;
         int RightPad => 14;
 
         // the pill-shaped switch on the right of the row
         System.Drawing.Rectangle TrackRect()
         {
-            int h = (int)(FlagW * 0.7) + 8;
+            int h = (int)(FlagW * 0.7) + 7;
             return new System.Drawing.Rectangle(Width - RightPad - SegW * Codes.Length - 2, (Height - h) / 2, SegW * Codes.Length + 4, h);
         }
 
