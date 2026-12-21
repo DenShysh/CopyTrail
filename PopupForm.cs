@@ -75,7 +75,6 @@ namespace Pasteboard
             header = new DoubleBufferedPanel { Dock = DockStyle.Top, Height = (int)(40 * s), BackColor = Theme.Surface };
             header.Paint += PaintHeader;
             newestFirst = app.Settings.Int("NewestFirst", 0) == 1;
-            tab = Math.Max(0, Math.Min(TabCount - 1, app.Settings.Int("Tab", TabAll)));
             header.MouseMove += (o, e) =>
             {
                 bool h = CloseRect().Contains(e.Location);
@@ -334,8 +333,6 @@ namespace Pasteboard
             i = ((i % TabCount) + TabCount) % TabCount;
             if (i == tab) return;
             tab = i;
-            app.Settings.Set("Tab", tab);
-            app.Settings.Save();
             if (tabHover >= 0) tip.SetToolTip(header, TabTip(tabHover));
             Reload();
         }
@@ -474,6 +471,7 @@ namespace Pasteboard
         public void ShowAt(Point cursor)
         {
             search.Text = "";
+            tab = TabAll; // every opening starts on "All"
             Reload();
 
             var wa = Screen.FromPoint(cursor).WorkingArea;
