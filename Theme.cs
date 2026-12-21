@@ -262,25 +262,39 @@ namespace Pasteboard
         }
 
         int FlagW => flags[0].Width;
-        int Gap => 6;
+        int SegW => FlagW + 8;
+        int Gap => 0;
         int RightPad => 14;
+
+        // the pill-shaped switch on the right of the row
+        System.Drawing.Rectangle TrackRect()
+        {
+            int h = (int)(FlagW * 0.7) + 8;
+            return new System.Drawing.Rectangle(Width - RightPad - SegW * Codes.Length - 2, (Height - h) / 2, SegW * Codes.Length + 4, h);
+        }
+
+        System.Drawing.Rectangle SegRect(int i)
+        {
+            var t = TrackRect();
+            return new System.Drawing.Rectangle(t.X + 2 + SegW * i, t.Y + 2, SegW, t.Height - 4);
+        }
 
         System.Drawing.Rectangle FlagRect(int i)
         {
-            int right = Width - RightPad - (Codes.Length - 1 - i) * (FlagW + Gap);
-            return new System.Drawing.Rectangle(right - FlagW, (Height - FlagW) / 2, FlagW, FlagW);
+            var sr = SegRect(i);
+            return new System.Drawing.Rectangle(sr.X + (sr.Width - FlagW) / 2, sr.Y + (sr.Height - FlagW) / 2, FlagW, FlagW);
         }
 
         public override System.Drawing.Size GetPreferredSize(System.Drawing.Size constrainingSize)
         {
             var sz = base.GetPreferredSize(constrainingSize);
-            sz.Width += Codes.Length * (FlagW + Gap) + RightPad;
+            sz.Width += SegW * Codes.Length + 4 + RightPad + 8;
             return sz;
         }
 
         int FlagAt(System.Drawing.Point p)
         {
-            for (int i = 0; i < Codes.Length; i++) if (System.Drawing.Rectangle.Inflate(FlagRect(i), 3, 4).Contains(p)) return i;
+            for (int i = 0; i < Codes.Length; i++) if (System.Drawing.Rectangle.Inflate(SegRect(i), 1, 3).Contains(p)) return i;
             return -1;
         }
 
@@ -310,16 +324,30 @@ namespace Pasteboard
             base.OnPaint(e);
             var g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var t = TrackRect();
+            using (var path = Theme.Round(t, t.Height / 2f))
+            {
+                using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(232, 236, 243))) g.FillPath(b, path);
+                using (var pen = new System.Drawing.Pen(Theme.Hairline)) g.DrawPath(pen, path);
+            }
             for (int i = 0; i < Codes.Length; i++)
             {
-                var r = FlagRect(i);
+                var sr = SegRect(i);
                 bool on = Codes[i] == active;
-                var fr = new System.Drawing.RectangleF(r.X - 2.5f, r.Y + r.Height * 0.15f - 2.5f, r.Width + 4f, r.Height * 0.7f + 4f);
                 if (on || i == hover)
-                    using (var path = Theme.Round(fr, 4f))
-                    using (var pen = new System.Drawing.Pen(on ? Theme.Accent : Theme.Rim, on ? 2f : 1.5f))
-                        g.DrawPath(pen, path);
-                g.DrawImage(flags[i], r);
+                    using (var path = Theme.Round(sr, sr.Height / 2f))
+                    {
+                        using (var b = new System.Drawing.SolidBrush(on ? System.Drawing.Color.White : System.Drawing.Color.FromArgb(244, 246, 250))) g.FillPath(b, path);
+                        if (on) using (var pen = new System.Drawing.Pen(Theme.Accent, 1.5f)) g.DrawPath(pen, path);
+                    }
+                var fr = FlagRect(i);
+                if (on || i == hover) g.DrawImage(flags[i], fr);
+                else
+                    using (var ia = new System.Drawing.Imaging.ImageAttributes())
+                    {
+                        ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = 0.45f });
+                        g.DrawImage(flags[i], fr, 0, 0, flags[i].Width, flags[i].Height, System.Drawing.GraphicsUnit.Pixel, ia);
+                    }
             }
         }
     }
