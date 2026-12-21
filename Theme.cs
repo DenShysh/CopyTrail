@@ -46,6 +46,8 @@ namespace Pasteboard
         public const string GClipboard = "";
         public const string GGlobe = "";
         public const string GEdit = "\uE70F";
+        public const string GSettings = "\uE713";
+        public const string GKeyboard = "\uE765";
 
         static string Pick(params string[] names)
         {
@@ -141,6 +143,8 @@ namespace Pasteboard
             {
                 e.TextColor = e.Item.Enabled ? Label : Secondary;
                 base.OnRenderItemText(e);
+                // the language switch is drawn here: the renderer is what paints our menu items for sure
+                if (e.Item is LanguageMenuItem li && e.Text == li.Text) li.PaintSwitch(e.Graphics);
             }
         }
 
@@ -196,6 +200,39 @@ namespace Pasteboard
             return appIconBmp;
         }
 
+        /// <summary>Small flag for the language menu: uk = Ukraine, en = United Kingdom (simplified).</summary>
+        public static Bitmap FlagBitmap(string code, int px = 16)
+        {
+            var bmp = new Bitmap(px, px);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                int h = (int)Math.Round(px * 0.7);
+                var r = new Rectangle(0, (px - h) / 2, px, h);
+                using (var clip = Round(new RectangleF(r.X, r.Y, r.Width - 0.5f, r.Height - 0.5f), 2f))
+                {
+                    g.SetClip(clip);
+                    if (code == "uk")
+                    {
+                        using (var b = new SolidBrush(Color.FromArgb(0, 87, 183))) g.FillRectangle(b, r.X, r.Y, r.Width, r.Height / 2f);
+                        using (var b = new SolidBrush(Color.FromArgb(255, 215, 0))) g.FillRectangle(b, r.X, r.Y + r.Height / 2f, r.Width, r.Height / 2f);
+                    }
+                    else
+                    {
+                        using (var b = new SolidBrush(Color.FromArgb(1, 33, 105))) g.FillRectangle(b, r);
+                        using (var w = new Pen(Color.White, px / 5f)) { g.DrawLine(w, r.Left, r.Top, r.Right, r.Bottom); g.DrawLine(w, r.Left, r.Bottom, r.Right, r.Top); }
+                        using (var red = new Pen(Color.FromArgb(200, 16, 46), px / 12f)) { g.DrawLine(red, r.Left, r.Top, r.Right, r.Bottom); g.DrawLine(red, r.Left, r.Bottom, r.Right, r.Top); }
+                        float cx = r.Left + r.Width / 2f, cy = r.Top + r.Height / 2f;
+                        using (var w = new SolidBrush(Color.White)) { g.FillRectangle(w, cx - px / 6f, r.Top, px / 3f, r.Height); g.FillRectangle(w, r.Left, cy - px / 6f, r.Width, px / 3f); }
+                        using (var red = new SolidBrush(Color.FromArgb(200, 16, 46))) { g.FillRectangle(red, cx - px / 10f, r.Top, px / 5f, r.Height); g.FillRectangle(red, r.Left, cy - px / 10f, r.Width, px / 5f); }
+                    }
+                    g.ResetClip();
+                    using (var pen = new Pen(Color.FromArgb(60, 0, 0, 0))) g.DrawPath(pen, clip);
+                }
+            }
+            return bmp;
+        }
+
         public static ToolStripMenuItem Item(string text, string glyph, EventHandler onClick, Color? color = null)
         {
             var it = new ToolStripMenuItem(text, glyph == null ? null : GlyphBitmap(glyph, color ?? Label), onClick)
@@ -203,6 +240,113 @@ namespace Pasteboard
                 Padding = new Padding(0, 3, 0, 3),
             };
             return it;
+        }
+    }
+}
+
+namespace Pasteboard
+{
+    /// <summary>Menu row "Мова / Language" with the UA and GB flags on its right; the active one is framed.
+    /// Clicking a flag picks that language, clicking the rest of the row picks the other one.</summary>
+    class LanguageMenuItem : ToolStripMenuItem
+    {
+        static readonly string[] Codes = { "uk", "en" };
+        readonly string active;
+        readonly Action<string> pick;
+        readonly System.Drawing.Bitmap[] flags;
+        int hover = -1;
+
+        public LanguageMenuItem(string text, System.Drawing.Image image, string active, Action<string> pick) : base(text, image)
+        {
+            this.active = active;
+            this.pick = pick;
+            flags = new[] { Theme.FlagBitmap("uk", 16), Theme.FlagBitmap("en", 16) };
+            // reserve room on the right of the row: the menu sizes its shortcut column from this text
+            ShortcutKeyDisplayString = new string('\u00A0', 16);
+            ShowShortcutKeys = true;
+        }
+
+        int FlagW => flags[0].Width;
+        int SegW => FlagW + 6;
+        int Gap => 0;
+        int RightPad => 14;
+
+        // the pill-shaped switch on the right of the row
+        System.Drawing.Rectangle TrackRect()
+        {
+            int h = (int)(FlagW * 0.7) + 7;
+            return new System.Drawing.Rectangle(Width - RightPad - SegW * Codes.Length - 2, (Height - h) / 2, SegW * Codes.Length + 4, h);
+        }
+
+        System.Drawing.Rectangle SegRect(int i)
+        {
+            var t = TrackRect();
+            return new System.Drawing.Rectangle(t.X + 2 + SegW * i, t.Y + 2, SegW, t.Height - 4);
+        }
+
+        System.Drawing.Rectangle FlagRect(int i)
+        {
+            var sr = SegRect(i);
+            return new System.Drawing.Rectangle(sr.X + (sr.Width - FlagW) / 2, sr.Y + (sr.Height - FlagW) / 2, FlagW, FlagW);
+        }
+
+        int FlagAt(System.Drawing.Point p)
+        {
+            for (int i = 0; i < Codes.Length; i++) if (System.Drawing.Rectangle.Inflate(SegRect(i), 1, 3).Contains(p)) return i;
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int h = FlagAt(e.Location);
+            if (h != hover) { hover = h; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (hover >= 0) { hover = -1; Invalidate(); }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            int i = FlagAt(e.Location);
+            string code = i >= 0 ? Codes[i] : (active == "uk" ? "en" : "uk");
+            base.OnMouseUp(e);
+            pick(code);
+        }
+
+        public void PaintSwitch(System.Drawing.Graphics g)
+        {
+            var oldSmooth = g.SmoothingMode;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var t = TrackRect();
+            using (var path = Theme.Round(t, t.Height / 2f))
+            {
+                using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(232, 236, 243))) g.FillPath(b, path);
+                using (var pen = new System.Drawing.Pen(Theme.Hairline)) g.DrawPath(pen, path);
+            }
+            for (int i = 0; i < Codes.Length; i++)
+            {
+                var sr = SegRect(i);
+                bool on = Codes[i] == active;
+                if (on || i == hover)
+                    using (var path = Theme.Round(sr, sr.Height / 2f))
+                    {
+                        using (var b = new System.Drawing.SolidBrush(on ? System.Drawing.Color.White : System.Drawing.Color.FromArgb(244, 246, 250))) g.FillPath(b, path);
+                        if (on) using (var pen = new System.Drawing.Pen(Theme.Accent, 1.5f)) g.DrawPath(pen, path);
+                    }
+                var fr = FlagRect(i);
+                if (on || i == hover) g.DrawImage(flags[i], fr);
+                else
+                    using (var ia = new System.Drawing.Imaging.ImageAttributes())
+                    {
+                        ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = 0.45f });
+                        g.DrawImage(flags[i], fr, 0, 0, flags[i].Width, flags[i].Height, System.Drawing.GraphicsUnit.Pixel, ia);
+                    }
+            }
+            g.SmoothingMode = oldSmooth;
         }
     }
 }
