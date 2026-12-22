@@ -10,12 +10,12 @@ namespace Pasteboard
     /// <summary>
     /// The Microsoft Store (MSIX) build. Inside a package the install folder is read-only, HKCU\...\Run writes are
     /// virtualized (so they never start anything) and %LOCALAPPDATA% is redirected to a private copy that Explorer
-    /// can't see. Autostart therefore goes through the package's StartupTask ("PasteLStartup" in the manifest) and
+    /// can't see. Autostart therefore goes through the package's StartupTask ("CopyTrailStartup" in the manifest) and
     /// data lives in the package's own LocalFolder. The plain exe/NSIS build is unchanged.
     /// </summary>
     static class Packaged
     {
-        public const string StartupTaskId = "PasteLStartup";
+        public const string StartupTaskId = "CopyTrailStartup";
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         static extern int GetCurrentPackageFamilyName(ref int length, StringBuilder name);

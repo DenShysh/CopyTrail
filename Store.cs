@@ -21,7 +21,7 @@ namespace Pasteboard
         public bool Used;
         public string Html = "";      // "HTML Format" clipboard data (links, bold, tables…), if the source offered it
         public string Rtf = "";       // Rich Text Format, if offered (Word, WordPad…)
-        public bool HasFormatting => !string.IsNullOrEmpty(Html) || !string.IsNullOrEmpty(Rtf);             // was copied back from PasteL at least once (shown bold)
+        public bool HasFormatting => !string.IsNullOrEmpty(Html) || !string.IsNullOrEmpty(Rtf);             // was copied back from CopyTrail at least once (shown bold)
 
         // runtime only
         public Image Thumb;
@@ -82,6 +82,11 @@ namespace Pasteboard
 
         const int FormatVersion = 3;
 
+        /// <summary>The name users see.</summary>
+        public const string DisplayName = "CopyTrail";
+
+        /// <summary>Technical name (data folder, autostart entry). The app was called PasteL up to 1.4.122;
+        /// this stays PasteL so existing installs keep their history and settings.</summary>
         public const string AppName = "PasteL";
         const string OldName = "Pasteboard";
 

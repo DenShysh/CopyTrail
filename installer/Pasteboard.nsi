@@ -1,27 +1,30 @@
 Unicode true
 !include "MUI2.nsh"
 
+; TITLE is what users see. APP and EXE are the technical names (folder, exe, autostart entry): they stay
+; PasteL so an update replaces the existing install and keeps its history.
+!define TITLE    "CopyTrail"
 !define APP      "PasteL"
-!define VERSION  "1.4.122"
+!define VERSION  "1.4.132"
 !define EXE      "PasteL.exe"
 !define UNINST   "Software\Microsoft\Windows\CurrentVersion\Uninstall\PasteL"
 !define OLDUNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pasteboard"
 !define RUNKEY   "Software\Microsoft\Windows\CurrentVersion\Run"
 
-Name "${APP}"
+Name "${TITLE}"
 OutFile "PasteL-Setup-${VERSION}.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 InstallDirRegKey HKCU "${UNINST}" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-BrandingText "${APP} ${VERSION}"
+BrandingText "${TITLE} ${VERSION}"
 
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "${APP}"
-VIAddVersionKey "FileDescription" "${APP} Setup"
+VIAddVersionKey "ProductName" "${TITLE}"
+VIAddVersionKey "FileDescription" "${TITLE} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "${APP}"
+VIAddVersionKey "LegalCopyright" "${TITLE}"
 
 !define MUI_ICON "..\app.ico"
 !define MUI_UNICON "..\app.ico"
@@ -41,8 +44,8 @@ VIAddVersionKey "LegalCopyright" "${APP}"
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Ukrainian"
 
-LangString RunText ${LANG_ENGLISH} "Run PasteL"
-LangString RunText ${LANG_UKRAINIAN} "Запустити PasteL"
+LangString RunText ${LANG_ENGLISH} "Run CopyTrail"
+LangString RunText ${LANG_UKRAINIAN} "Запустити CopyTrail"
 LangString SecAuto ${LANG_ENGLISH} "Start with Windows"
 LangString SecAuto ${LANG_UKRAINIAN} "Запускати разом з Windows"
 LangString SecDesk ${LANG_ENGLISH} "Desktop shortcut"
@@ -57,14 +60,18 @@ Function .onInit
   Sleep 500
 FunctionEnd
 
-Section "PasteL" SecMain
+Section "CopyTrail" SecMain
   SectionIn RO
   SetOutPath "$INSTDIR"
   File "..\bin\Release\net48\${EXE}"
   File "..\bin\Release\net48\${EXE}.config"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
-  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
+  Delete "$SMPROGRAMS\${APP}.lnk" ; shortcuts from before the rename
+  IfFileExists "$DESKTOP\${APP}.lnk" 0 +3
+    Delete "$DESKTOP\${APP}.lnk"
+    CreateShortcut "$DESKTOP\${TITLE}.lnk" "$INSTDIR\${EXE}"
+  CreateShortcut "$SMPROGRAMS\${TITLE}.lnk" "$INSTDIR\${EXE}"
 
   ; the app used to be called Pasteboard: remove that install (its history moves to
   ; %LOCALAPPDATA%\PasteL by itself on first start)
@@ -78,9 +85,9 @@ Section "PasteL" SecMain
   DeleteRegValue HKCU "${RUNKEY}" "Pasteboard"
   DeleteRegKey HKCU "${OLDUNINST}"
 
-  WriteRegStr   HKCU "${UNINST}" "DisplayName" "${APP}"
+  WriteRegStr   HKCU "${UNINST}" "DisplayName" "${TITLE}"
   WriteRegStr   HKCU "${UNINST}" "DisplayVersion" "${VERSION}"
-  WriteRegStr   HKCU "${UNINST}" "Publisher" "${APP}"
+  WriteRegStr   HKCU "${UNINST}" "Publisher" "DenShy"
   WriteRegStr   HKCU "${UNINST}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr   HKCU "${UNINST}" "InstallLocation" "$INSTDIR"
   WriteRegStr   HKCU "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -93,7 +100,7 @@ Section "$(SecAuto)" SecAutostart
 SectionEnd
 
 Section /o "$(SecDesk)" SecDesktop
-  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
+  CreateShortcut "$DESKTOP\${TITLE}.lnk" "$INSTDIR\${EXE}"
 SectionEnd
 
 Section "Uninstall"
@@ -104,8 +111,8 @@ Section "Uninstall"
   Delete "$INSTDIR\PasteL.update.exe"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\${APP}.lnk"
-  Delete "$DESKTOP\${APP}.lnk"
+  Delete "$SMPROGRAMS\${TITLE}.lnk"
+  Delete "$DESKTOP\${TITLE}.lnk"
   DeleteRegValue HKCU "${RUNKEY}" "${APP}"
   DeleteRegKey HKCU "${UNINST}"
   MessageBox MB_YESNO|MB_ICONQUESTION "$(DelHist)" /SD IDNO IDNO keep
