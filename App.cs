@@ -133,7 +133,7 @@ namespace Pasteboard
             settings.DropDownItems.Add(Theme.Item(L.T("Відкрити теку з даними", "Open data folder"), Theme.GFolder, (s, e) => Process.Start("explorer.exe", "\"" + Store.Dir + "\"")));
             settings.DropDownItems.Add(Theme.Item(L.T("Очистити історію…", "Clear history…"), Theme.GDelete, (s, e) =>
             {
-                if (MessageBox.Show(L.T("Видалити всю історію?", "Delete the whole history?"), "PasteL",
+                if (MessageBox.Show(L.T("Видалити всю історію?", "Delete the whole history?"), "CopyTrail",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Store.ClearHistory();
             }, Theme.Danger));
@@ -158,7 +158,7 @@ namespace Pasteboard
 
         /// <summary>
         /// A fresh install has no window to show, only a tray icon: on the very first start (empty history, never
-        /// welcomed) open the list and say how to call it, so the user (or a Store tester) sees PasteL started.
+        /// welcomed) open the list and say how to call it, so the user (or a Store tester) sees CopyTrail started.
         /// </summary>
         void WelcomeOnFirstRun()
         {
@@ -172,15 +172,15 @@ namespace Pasteboard
                 t.Dispose();
                 var wa = Screen.PrimaryScreen.WorkingArea;
                 ShowPopup(new Point(wa.Left + wa.Width / 2, wa.Top + wa.Height / 2));
-                tray.ShowBalloonTip(6000, "PasteL",
-                    L.T($"PasteL працює в треї та запам'ятовує все, що ви копіюєте. Щоб відкрити список, натисніть {Hotkey}, затисніть колесо миші на 1 секунду або клацніть іконку.",
-                        $"PasteL runs in the tray and remembers everything you copy. To open the list, press {Hotkey}, hold the mouse wheel for 1 second or click the icon."),
+                tray.ShowBalloonTip(6000, "CopyTrail",
+                    L.T($"CopyTrail працює в треї та запам'ятовує все, що ви копіюєте. Щоб відкрити список, натисніть {Hotkey}, затисніть колесо миші на 1 секунду або клацніть іконку.",
+                        $"CopyTrail runs in the tray and remembers everything you copy. To open the list, press {Hotkey}, hold the mouse wheel for 1 second or click the icon."),
                     ToolTipIcon.Info);
             };
             t.Start();
         }
 
-        /// <summary>Saves the language and restarts PasteL so every window is rebuilt in it.</summary>
+        /// <summary>Saves the language and restarts CopyTrail so every window is rebuilt in it.</summary>
         void SetLanguage(string code)
         {
             if (code == L.Setting) return;
@@ -199,7 +199,7 @@ namespace Pasteboard
             ExitThread();
         }
 
-        /// <summary>Opens the PasteL page on the site in the default browser.</summary>
+        /// <summary>Opens the CopyTrail page on the site in the default browser.</summary>
         static void OpenAbout()
         {
             try { Process.Start(new ProcessStartInfo(AboutUrl) { UseShellExecute = true }); }
@@ -208,7 +208,7 @@ namespace Pasteboard
 
         void UpdateTrayText()
         {
-            string t = Paused ? L.T("PasteL — пауза", "PasteL — paused") : L.T($"PasteL — {Hotkey} або затисни колесо миші", $"PasteL — {Hotkey} or hold the mouse wheel");
+            string t = Paused ? L.T("CopyTrail — пауза", "CopyTrail — paused") : L.T($"CopyTrail — {Hotkey} або затисни колесо миші", $"CopyTrail — {Hotkey} or hold the mouse wheel");
             tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;
         }
 
@@ -303,9 +303,9 @@ namespace Pasteboard
                 try { ok = Packaged.SetStartup(!AutostartEnabled()); }
                 catch { ok = false; }
                 if (!ok && MessageBox.Show(
-                        L.T("Windows не дозволяє PasteL вмикати автозапуск самостійно (його вимкнено в налаштуваннях). Відкрити «Параметри → Програми → Автозавантаження»?",
-                            "Windows doesn't let PasteL turn autostart on by itself (it was turned off in Settings). Open Settings → Apps → Startup?"),
-                        "PasteL", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                        L.T("Windows не дозволяє CopyTrail вмикати автозапуск самостійно (його вимкнено в налаштуваннях). Відкрити «Параметри → Програми → Автозавантаження»?",
+                            "Windows doesn't let CopyTrail turn autostart on by itself (it was turned off in Settings). Open Settings → Apps → Startup?"),
+                        "CopyTrail", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                     try { Process.Start("ms-settings:startupapps"); } catch { }
                 autostartItem.Checked = AutostartEnabled();
                 return;
@@ -503,7 +503,7 @@ namespace Pasteboard
             }
             catch (Exception ex)
             {
-                tray.ShowBalloonTip(3000, "PasteL", L.T("Не вдалося скопіювати: ", "Could not copy: ") + ex.Message, ToolTipIcon.Warning);
+                tray.ShowBalloonTip(3000, "CopyTrail", L.T("Не вдалося скопіювати: ", "Could not copy: ") + ex.Message, ToolTipIcon.Warning);
                 return false;
             }
         }
@@ -543,7 +543,7 @@ namespace Pasteboard
             }
             catch (Exception ex)
             {
-                tray.ShowBalloonTip(3000, "PasteL", L.T("Не вдалося скопіювати: ", "Could not copy: ") + ex.Message, ToolTipIcon.Warning);
+                tray.ShowBalloonTip(3000, "CopyTrail", L.T("Не вдалося скопіювати: ", "Could not copy: ") + ex.Message, ToolTipIcon.Warning);
                 return false;
             }
         }

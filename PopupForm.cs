@@ -45,7 +45,7 @@ namespace Pasteboard
         public PopupForm(PasteboardApp app)
         {
             this.app = app;
-            Text = Store.AppName;
+            Text = Store.DisplayName;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
@@ -307,7 +307,7 @@ namespace Pasteboard
             int seg = (int)(30 * s);
             int total = seg * TabCount;
             // centred in the header, apart from the sort button; never over the title + counter or the sort button
-            int minLeft = (int)(48 * s) + TextRenderer.MeasureText(Store.AppName, titleFont).Width + TextRenderer.MeasureText("0000", metaFont).Width;
+            int minLeft = (int)(48 * s) + TextRenderer.MeasureText(Store.DisplayName, titleFont).Width + TextRenderer.MeasureText("0000", metaFont).Width;
             int maxLeft = sr.Left - (int)(8 * s) - total;
             int x = Math.Max(minLeft, Math.Min(maxLeft, (header.Width - total) / 2));
             var r = new Rectangle[TabCount];
@@ -402,8 +402,8 @@ namespace Pasteboard
                 Theme.DrawGlyph(g, Theme.GClipboard, iconSmall, tr, Color.White);
             }
             x = tr.Right + (int)(8 * s);
-            var titleSize = TextRenderer.MeasureText(Store.AppName, titleFont);
-            TextRenderer.DrawText(g, Store.AppName, titleFont, new Point(x, (header.Height - titleSize.Height) / 2), Theme.Label);
+            var titleSize = TextRenderer.MeasureText(Store.DisplayName, titleFont);
+            TextRenderer.DrawText(g, Store.DisplayName, titleFont, new Point(x, (header.Height - titleSize.Height) / 2), Theme.Label);
             x += titleSize.Width + (int)(4 * s);
 
             string q = search.Text.Trim();
@@ -488,7 +488,7 @@ namespace Pasteboard
             UpdatePreview();
         }
 
-        /// <summary>Called from the global mouse hook: a click outside all PasteL windows closes them.</summary>
+        /// <summary>Called from the global mouse hook: a click outside all CopyTrail windows closes them.</summary>
         public void OnGlobalMouseDown(Point pt)
         {
             if (!Visible) return;

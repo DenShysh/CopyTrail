@@ -1,4 +1,4 @@
-# Builds PasteL and publishes a GitHub release whenever a tag like v1.4.112 is pushed.
+# Builds CopyTrail (formerly PasteL) and publishes a GitHub release whenever a tag like v1.4.112 is pushed.
 #
 # Every release carries exactly three files:
 #   PasteL-Portable.exe          portable build, no version in the name
@@ -7,7 +7,7 @@
 # The two unversioned names are fixed: the site links to
 #   https://github.com/DenShysh/PasteL/releases/latest/download/PasteL-Portable.exe
 #   https://github.com/DenShysh/PasteL/releases/latest/download/PasteL-Setup.exe
-# Never rename them.
+# Never rename them (they kept the old name when the app became CopyTrail).
 #
 # Release text: release-notes/notes-v<version>.md (starts with "### Що нового" and
 # "### What's new"), then the download block below, then GitHub's generated "What's Changed".
@@ -113,5 +113,5 @@ jobs:
             done
             gh release upload "$TAG" "${FILES[@]}" --clobber
           else
-            gh release create "$TAG" "${FILES[@]}" --title "PasteL $V" --notes-file body.md --generate-notes --latest
+            gh release create "$TAG" "${FILES[@]}" --title "CopyTrail $V" --notes-file body.md --generate-notes --latest
           fi

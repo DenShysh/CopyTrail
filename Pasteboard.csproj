@@ -8,8 +8,10 @@
     <RootNamespace>Pasteboard</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.4.122</Version>
-    <Product>PasteL</Product>
+    <Version>1.4.132</Version>
+    <Product>CopyTrail</Product>
+    <AssemblyTitle>CopyTrail</AssemblyTitle>
+    <Company>DenShy</Company>
     <Description>Lightweight clipboard history manager</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>

@@ -93,7 +93,7 @@ namespace Pasteboard
         {
             this.tryApply = tryApply;
             current = initial;
-            Text = L.T("PasteL: гаряча клавіша", "PasteL: hotkey");
+            Text = L.T("CopyTrail: гаряча клавіша", "CopyTrail: hotkey");
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = true;
