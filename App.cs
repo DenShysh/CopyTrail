@@ -44,6 +44,7 @@ namespace Pasteboard
 
     class PasteboardApp : ApplicationContext
     {
+        const string AboutUrl = "https://bazhanka.app/about/pastel";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public readonly Store Store = new Store();
@@ -137,8 +138,7 @@ namespace Pasteboard
                     Store.ClearHistory();
             }, Theme.Danger));
             settings.DropDownItems.Add(new ToolStripSeparator());
-            var v = typeof(PasteboardApp).Assembly.GetName().Version;
-            settings.DropDownItems.Add(new ToolStripMenuItem($"PasteL {v.Major}.{v.Minor}.{v.Build}") { Enabled = false });
+            settings.DropDownItems.Add(Theme.Item(L.T("Про програму", "About"), Theme.GInfo, (s, e) => OpenAbout()));
             menu.Items.Add(settings);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Theme.Item(L.T("Вихід", "Exit"), Theme.GClose, (s, e) => ExitThread()));
@@ -197,6 +197,13 @@ namespace Pasteboard
             string exe = Application.ExecutablePath;
             Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 2 127.0.0.1 >nul & start \"\" \"{exe}\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
             ExitThread();
+        }
+
+        /// <summary>Opens the PasteL page on the site in the default browser.</summary>
+        static void OpenAbout()
+        {
+            try { Process.Start(new ProcessStartInfo(AboutUrl) { UseShellExecute = true }); }
+            catch { }
         }
 
         void UpdateTrayText()

@@ -110,6 +110,6 @@ dotnet build -c Release Pasteboard.csproj
 
 1. Підняти `<Version>` у `Pasteboard.csproj` і `VERSION` в `installer/Pasteboard.nsi` (однаково).
 2. Додати `release-notes/notes-v<версія>.md` з розділами `### Що нового` і `### What's new`.
-3. Запушити тег `v<версія>`, наприклад `git tag v1.4.112 && git push origin v1.4.112`.
+3. Запушити тег `v<версія>`, наприклад `git tag v1.4.122 && git push origin v1.4.122`.
 
 Workflow сам створить реліз рівно з трьома файлами: `PasteL-Portable.exe`, `PasteL-Setup.exe` і `PasteL-Setup-<версія>.exe`. Назви без версії не змінюються, тому посилання `releases/latest/download/PasteL-Portable.exe` і `releases/latest/download/PasteL-Setup.exe` завжди віддають найновішу версію.

@@ -48,6 +48,7 @@ namespace Pasteboard
         public const string GEdit = "\uE70F";
         public const string GSettings = "\uE713";
         public const string GKeyboard = "\uE765";
+        public const string GInfo = "\uE946";
 
         static string Pick(params string[] names)
         {
