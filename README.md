@@ -1,6 +1,6 @@
 # CopyTrail
 
-_Раніше називався PasteL (до версії 1.4.122), а ще раніше Pasteboard (до 1.3.2). Файли релізів і тека з даними зберегли назву PasteL._
+_Раніше називався PasteL (до версії 1.4.122), а ще раніше Pasteboard (до 1.3.2). Тека з даними зберегла назву PasteL._
 
 **Легкий менеджер буфера обміну для Windows.**
 
@@ -17,10 +17,10 @@ _Раніше називався PasteL (до версії 1.4.122), а ще р�
 
 Останню версію можна взяти на сторінці [Releases](../../releases/latest):
 
-- [`PasteL-Setup.exe`](../../releases/latest/download/PasteL-Setup.exe): інсталятор (без прав адміністратора, ярлик у «Пуск», автозапуск за бажанням);
-- [`PasteL-Portable.exe`](../../releases/latest/download/PasteL-Portable.exe): портативна версія. Встановлювати не треба: це один файл, просто запусти його з будь-якої папки чи флешки.
+- [`CopyTrail-Setup.exe`](../../releases/latest/download/CopyTrail-Setup.exe): інсталятор (без прав адміністратора, ярлик у «Пуск», автозапуск за бажанням);
+- [`CopyTrail-Portable.exe`](../../releases/latest/download/CopyTrail-Portable.exe): портативна версія. Встановлювати не треба: це один файл, просто запусти його з будь-якої папки чи флешки.
 
-У кожному релізі є також `PasteL-Setup-<версія>.exe`, той самий інсталятор із номером версії в назві.
+У кожному релізі є також `CopyTrail-Setup-<версія>.exe`, той самий інсталятор із номером версії в назві.
 
 ## Можливості
 
@@ -112,4 +112,4 @@ dotnet build -c Release Pasteboard.csproj
 2. Додати `release-notes/notes-v<версія>.md` з розділами `### Що нового` і `### What's new`.
 3. Запушити тег `v<версія>`, наприклад `git tag v1.4.122 && git push origin v1.4.122`.
 
-Workflow сам створить реліз рівно з трьома файлами: `PasteL-Portable.exe`, `PasteL-Setup.exe` і `PasteL-Setup-<версія>.exe`. Назви без версії не змінюються, тому посилання `releases/latest/download/PasteL-Portable.exe` і `releases/latest/download/PasteL-Setup.exe` завжди віддають найновішу версію.
+Workflow сам створить реліз рівно з трьома файлами: `CopyTrail-Portable.exe`, `CopyTrail-Setup.exe` і `CopyTrail-Setup-<версія>.exe`. Назви без версії не змінюються, тому посилання `releases/latest/download/CopyTrail-Portable.exe` і `releases/latest/download/CopyTrail-Setup.exe` завжди віддають найновішу версію.

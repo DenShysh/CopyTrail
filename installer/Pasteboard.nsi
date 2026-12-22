@@ -5,14 +5,14 @@ Unicode true
 ; PasteL so an update replaces the existing install and keeps its history.
 !define TITLE    "CopyTrail"
 !define APP      "PasteL"
-!define VERSION  "1.4.132"
+!define VERSION  "1.4.133"
 !define EXE      "PasteL.exe"
 !define UNINST   "Software\Microsoft\Windows\CurrentVersion\Uninstall\PasteL"
 !define OLDUNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pasteboard"
 !define RUNKEY   "Software\Microsoft\Windows\CurrentVersion\Run"
 
 Name "${TITLE}"
-OutFile "PasteL-Setup-${VERSION}.exe"
+OutFile "CopyTrail-Setup-${VERSION}.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 InstallDirRegKey HKCU "${UNINST}" "InstallLocation"
 RequestExecutionLevel user
