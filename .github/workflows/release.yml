@@ -1,13 +1,13 @@
 # Builds CopyTrail (formerly PasteL) and publishes a GitHub release whenever a tag like v1.4.112 is pushed.
 #
 # Every release carries exactly three files:
-#   PasteL-Portable.exe          portable build, no version in the name
-#   PasteL-Setup.exe             installer, no version in the name
-#   PasteL-Setup-<version>.exe   the same installer, with the version
+#   CopyTrail-Portable.exe          portable build, no version in the name
+#   CopyTrail-Setup.exe             installer, no version in the name
+#   CopyTrail-Setup-<version>.exe   the same installer, with the version
 # The two unversioned names are fixed: the site links to
-#   https://github.com/DenShysh/CopyTrail/releases/latest/download/PasteL-Portable.exe
-#   https://github.com/DenShysh/CopyTrail/releases/latest/download/PasteL-Setup.exe
-# Never rename them (they kept the old name when the app became CopyTrail).
+#   https://github.com/DenShysh/CopyTrail/releases/latest/download/CopyTrail-Portable.exe
+#   https://github.com/DenShysh/CopyTrail/releases/latest/download/CopyTrail-Setup.exe
+# Never rename them. (Up to v1.4.132 the files were called PasteL-*.exe.)
 #
 # Release text: release-notes/notes-v<version>.md (starts with "### Що нового" and
 # "### What's new"), then the download block below, then GitHub's generated "What's Changed".
@@ -66,9 +66,9 @@ jobs:
         run: |
           V="${{ steps.ver.outputs.version }}"
           mkdir dist
-          cp bin/Release/net48/PasteL.exe dist/PasteL-Portable.exe
-          cp "installer/PasteL-Setup-$V.exe" "dist/PasteL-Setup-$V.exe"
-          cp "installer/PasteL-Setup-$V.exe" dist/PasteL-Setup.exe
+          cp bin/Release/net48/PasteL.exe dist/CopyTrail-Portable.exe
+          cp "installer/CopyTrail-Setup-$V.exe" "dist/CopyTrail-Setup-$V.exe"
+          cp "installer/CopyTrail-Setup-$V.exe" dist/CopyTrail-Setup.exe
           ls -l dist
 
       - name: Write release text
@@ -85,8 +85,8 @@ jobs:
           fi
           cat >> body.md <<'TXT'
           **Завантажити / Download** (Windows 10/11, без прав адміністратора / no admin rights needed):
-          - `PasteL-Setup.exe`: інсталятор з ярликом у «Пуск» і автозапуском / installer with a Start menu shortcut and autostart.
-          - `PasteL-Portable.exe`: портативна версія, встановлювати не треба, просто запусти файл / portable version, no installation needed, just run the file.
+          - `CopyTrail-Setup.exe`: інсталятор з ярликом у «Пуск» і автозапуском / installer with a Start menu shortcut and autostart.
+          - `CopyTrail-Portable.exe`: портативна версія, встановлювати не треба, просто запусти файл / portable version, no installation needed, just run the file.
 
           Якщо Windows SmartScreen попередить про невідомого видавця, натисни «Докладніше» → «Виконати однаково». / If Windows SmartScreen warns about an unknown publisher, click "More info" → "Run anyway".
           TXT
@@ -99,7 +99,7 @@ jobs:
         run: |
           V="${{ steps.ver.outputs.version }}"
           TAG="$GITHUB_REF_NAME"
-          FILES=(dist/PasteL-Portable.exe dist/PasteL-Setup.exe "dist/PasteL-Setup-$V.exe")
+          FILES=(dist/CopyTrail-Portable.exe dist/CopyTrail-Setup.exe "dist/CopyTrail-Setup-$V.exe")
           if gh release view "$TAG" >/dev/null 2>&1; then
             # release was made by hand first: keep its text if it has one, replace the files
             if [ -z "$(gh release view "$TAG" --json body -q .body)" ]; then
@@ -107,7 +107,7 @@ jobs:
             fi
             gh release view "$TAG" --json assets -q '.assets[].name' | while read -r name; do
               case "$name" in
-                PasteL-Portable.exe|PasteL-Setup.exe|"PasteL-Setup-$V.exe") ;;
+                CopyTrail-Portable.exe|CopyTrail-Setup.exe|"CopyTrail-Setup-$V.exe") ;;
                 *) echo "removing extra file $name"; gh release delete-asset "$TAG" "$name" -y ;;
               esac
             done
