@@ -5,8 +5,8 @@
 #   PasteL-Setup.exe             installer, no version in the name
 #   PasteL-Setup-<version>.exe   the same installer, with the version
 # The two unversioned names are fixed: the site links to
-#   https://github.com/DenShysh/PasteL/releases/latest/download/PasteL-Portable.exe
-#   https://github.com/DenShysh/PasteL/releases/latest/download/PasteL-Setup.exe
+#   https://github.com/DenShysh/CopyTrail/releases/latest/download/PasteL-Portable.exe
+#   https://github.com/DenShysh/CopyTrail/releases/latest/download/PasteL-Setup.exe
 # Never rename them (they kept the old name when the app became CopyTrail).
 #
 # Release text: release-notes/notes-v<version>.md (starts with "### Що нового" and

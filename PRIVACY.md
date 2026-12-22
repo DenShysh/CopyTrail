@@ -30,7 +30,7 @@ Where: in the Microsoft Store version, in the app's own storage folder that Wind
 
 **Changes.** Any change to this policy will be published in this file, with a new date above.
 
-**Contact:** open an issue at https://github.com/DenShysh/PasteL/issues
+**Contact:** open an issue at https://github.com/DenShysh/CopyTrail/issues
 
 ## Українська
 
@@ -60,4 +60,4 @@ CopyTrail — менеджер історії буфера обміну. Щоб 
 
 **Зміни.** Усі зміни цієї політики публікуються в цьому файлі з новою датою вгорі.
 
-**Контакт:** створіть issue на https://github.com/DenShysh/PasteL/issues
+**Контакт:** створіть issue на https://github.com/DenShysh/CopyTrail/issues
