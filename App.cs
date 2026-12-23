@@ -515,28 +515,17 @@ namespace Pasteboard
             try
             {
                 clips = clips.OrderBy(c => c.Time).ToList();
-                var text = new System.Text.StringBuilder();
-                var html = new System.Text.StringBuilder();
-                foreach (var c in clips)
+                if (!plainText && clips.All(c => c.Kind == ClipKind.Files)) // only files: they stay files
                 {
-                    if (c.Kind == ClipKind.Image)
-                    {
-                        string p = Path.Combine(Store.ImgDir, c.ImageFile);
-                        if (!File.Exists(p)) continue;
-                        html.Append("<p><img src=\"data:image/png;base64,").Append(Convert.ToBase64String(File.ReadAllBytes(p))).Append("\"></p>");
-                        continue;
-                    }
-                    if (text.Length > 0) text.Append("\r\n\r\n");
-                    text.Append(c.Text);
-                    if (c.Kind == ClipKind.Text && !string.IsNullOrEmpty(c.Html))
-                        html.Append("<div>").Append(EditorForm.Fragment(c.Html)).Append("</div>");
-                    else
-                        html.Append("<p>").Append(System.Net.WebUtility.HtmlEncode(c.Text).Replace("\r\n", "<br>").Replace("\n", "<br>")).Append("</p>");
+                    if (!CopyToClipboard(new Clip { Kind = ClipKind.Files, Text = string.Join("\r\n", clips.Select(c => c.Text)) })) return false;
+                    foreach (var c in clips) if (Store.History.Contains(c)) Store.MoveToEnd(c);
+                    return true;
                 }
+                CombineClips(clips, Store.ImgDir, plainText, out string text, out string html);
                 var d = new DataObject();
-                if (text.Length > 0) d.SetText(text.ToString(), TextDataFormat.UnicodeText);
+                if (text.Length > 0) d.SetText(text, TextDataFormat.UnicodeText);
                 if (!plainText || text.Length == 0)
-                    d.SetData(HtmlFormat, new MemoryStream(BuildCfHtml(html.ToString())));
+                    d.SetData(HtmlFormat, new MemoryStream(BuildCfHtml(html)));
                 Clipboard.SetDataObject(d, true, 10, 50);
                 foreach (var c in clips) if (Store.History.Contains(c)) Store.MoveToEnd(c);
                 return true;
@@ -546,6 +535,75 @@ namespace Pasteboard
                 tray.ShowBalloonTip(3000, "CopyTrail", L.T("Не вдалося скопіювати: ", "Could not copy: ") + ex.Message, ToolTipIcon.Warning);
                 return false;
             }
+        }
+
+        /// <summary>Text and HTML for several clips. A picture file copied in Explorer goes in as the picture itself,
+        /// not as its path (except for a plain text copy).</summary>
+        static void CombineClips(List<Clip> clips, string imgDir, bool plainText, out string text, out string html)
+        {
+            var texts = new List<string>();
+            var h = new System.Text.StringBuilder();
+            void AddText(string t)
+            {
+                texts.Add(t);
+                h.Append("<p>").Append(System.Net.WebUtility.HtmlEncode(t).Replace("\r\n", "<br>").Replace("\n", "<br>")).Append("</p>");
+            }
+            foreach (var c in clips)
+            {
+                if (c.Kind == ClipKind.Image)
+                {
+                    string img = PictureTag(Path.Combine(imgDir, c.ImageFile));
+                    if (img != null) h.Append(img);
+                }
+                else if (c.Kind == ClipKind.Files && !plainText)
+                {
+                    foreach (var f in c.Text.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string img = PictureTag(f);
+                        if (img != null) h.Append(img); else AddText(f);
+                    }
+                }
+                else if (c.Kind == ClipKind.Text && !string.IsNullOrEmpty(c.Html))
+                {
+                    texts.Add(c.Text);
+                    h.Append("<div>").Append(EditorForm.Fragment(c.Html)).Append("</div>");
+                }
+                else AddText(c.Text);
+            }
+            text = string.Join("\r\n\r\n", texts);
+            html = h.ToString();
+        }
+
+        /// <summary>The picture inline as HTML, or null when the file isn't a readable picture.</summary>
+        static string PictureTag(string path)
+        {
+            try
+            {
+                string mime;
+                switch (Path.GetExtension(path).ToLowerInvariant())
+                {
+                    case ".png": mime = "image/png"; break;
+                    case ".jpg": case ".jpeg": mime = "image/jpeg"; break;
+                    case ".gif": mime = "image/gif"; break;
+                    case ".webp": mime = "image/webp"; break;
+                    case ".bmp": case ".tif": case ".tiff": mime = null; break; // converted to PNG
+                    default: return null;
+                }
+                var fi = new FileInfo(path);
+                if (!fi.Exists || fi.Length == 0 || fi.Length > 30_000_000) return null;
+                byte[] data = File.ReadAllBytes(path);
+                if (mime == null)
+                    using (var src = new MemoryStream(data))
+                    using (var img = Image.FromStream(src))
+                    using (var png = new MemoryStream())
+                    {
+                        img.Save(png, ImageFormat.Png);
+                        data = png.ToArray();
+                        mime = "image/png";
+                    }
+                return "<p><img src=\"data:" + mime + ";base64," + Convert.ToBase64String(data) + "\"></p>";
+            }
+            catch { return null; }
         }
 
         /// <summary>Wraps an HTML fragment in the CF_HTML header with byte offsets (UTF-8).</summary>

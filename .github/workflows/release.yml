@@ -60,6 +60,10 @@ jobs:
       - name: Build app
         run: dotnet build -c Release Pasteboard.csproj
 
+      - name: Check copying several items together
+        shell: powershell
+        run: ./tests/combined-copy.ps1
+
       - name: Build installer
         run: |
           MAKENSIS="/c/Program Files (x86)/NSIS/makensis.exe"
