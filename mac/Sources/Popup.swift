@@ -633,7 +633,7 @@ final class TileView: NSView {
         switch c.kind {
         case .image: symbol = "photo"; color = .systemGreen
         case .files: symbol = "folder"; color = .systemOrange
-        case .text: symbol = c.isLink ? "link" : "text.alignleft"; color = c.isLink ? .systemBlue : Look.secondary
+        case .text: symbol = c.isLink ? "link" : "text.alignleft"; color = c.isLink ? .systemBlue : .labelColor
         }
         super.init(frame: .zero)
         if editable { toolTip = L.t("Редагувати  (F2)", "Edit  (F2)") }
@@ -675,9 +675,9 @@ final class TileView: NSView {
             thumb.draw(in: bounds)
             NSGraphicsContext.restoreGraphicsState()
         } else {
-            (editable && symbol != "link" ? NSColor.labelColor : color).withAlphaComponent(hovered ? 0.24 : 0.12).setFill()
+            color.withAlphaComponent(color == .labelColor ? (hovered ? 0.2 : 0.1) : (hovered ? 0.4 : 0.25)).setFill()
             p.fill()
-            let cfg = NSImage.SymbolConfiguration(pointSize: 16, weight: .medium).applying(.init(paletteColors: [color]))
+            let cfg = NSImage.SymbolConfiguration(pointSize: 16, weight: .medium).applying(.init(paletteColors: [.labelColor]))
             if let img = NSImage(systemSymbolName: hovered ? "pencil" : symbol, accessibilityDescription: nil)?.withSymbolConfiguration(cfg) {
                 img.draw(in: NSRect(x: bounds.midX - img.size.width / 2, y: bounds.midY - img.size.height / 2, width: img.size.width, height: img.size.height))
             }
