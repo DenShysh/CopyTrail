@@ -207,7 +207,7 @@ enum SelfTest {
         }
 
         // ---------- hotkey ----------
-        check(HotKey.standard.text == "⌃⇧Space" && HotKey(HotKey.standard.serialized) == .standard, "hotkey text")
+        check(HotKey.standard.text == "⇧⌘Space" && HotKey(HotKey.standard.serialized) == .standard, "hotkey text")
         check(HotKeyCenter.shared.register(.standard), "hotkey registers without permissions")
         HotKeyCenter.shared.unregister()
 
