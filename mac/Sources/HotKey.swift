@@ -6,7 +6,7 @@ struct HotKey: Equatable {
     var mods: Int
     var code: UInt16
 
-    static let standard = HotKey(mods: cmdKey | shiftKey, code: UInt16(kVK_Space))
+    static let standard = HotKey(mods: controlKey | shiftKey, code: UInt16(kVK_Space))
 
     init(mods: Int, code: UInt16) { self.mods = mods; self.code = code }
 
@@ -126,7 +126,7 @@ final class HotKeyWindow: NSPanel, NSWindowDelegate {
         level = .floating
         delegate = self
 
-        let hint = NSTextField(wrappingLabelWithString: L.t("Натисніть нову комбінацію клавіш, наприклад ⇧⌘Space.", "Press a new key combination, for example ⇧⌘Space."))
+        let hint = NSTextField(wrappingLabelWithString: L.t("Натисніть нову комбінацію клавіш, наприклад ⌃⇧Space.", "Press a new key combination, for example ⌃⇧Space."))
         combo.font = .systemFont(ofSize: 28, weight: .semibold)
         combo.alignment = .center
         note.font = .systemFont(ofSize: 11)
