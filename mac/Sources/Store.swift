@@ -16,6 +16,7 @@ struct Clip: Codable, Identifiable {
     var html = ""
     var rtf: Data?
     var title: String?   // window title, only with the option on; optional so that older history files still load
+    var pinnedAt: Date?  // pinned entries are shown on top in this order; optional for the same reason
 
     var hasFormatting: Bool { !html.isEmpty || rtf != nil }
     var paths: [String] { text.split(separator: "\n").map(String.init) }
@@ -118,6 +119,7 @@ final class Store {
         if let i = history.firstIndex(where: { $0.isSame(as: c) }) {
             let old = history.remove(at: i)
             c.used = c.used || old.used
+            c.pinnedAt = old.pinnedAt
             c.imageFile = old.imageFile
         } else if let imageData {
             c.imageFile = c.id.uuidString + ".png"
@@ -127,7 +129,21 @@ final class Store {
             } catch { return }
         }
         history.append(c)
-        while history.count > Self.maxItems { deleteImage(history.removeFirst()) }
+        // pinned entries don't count towards the limit and are never pushed out by it
+        while history.lazy.filter({ $0.pinnedAt == nil }).count > Self.maxItems, let i = history.firstIndex(where: { $0.pinnedAt == nil }) {
+            deleteImage(history.remove(at: i))
+        }
+        save()
+    }
+
+    /// Pins or unpins. An entry keeps its place in time, so after unpinning it is back under its day.
+    func setPinned(_ ids: [UUID], _ pinned: Bool) {
+        var at = Date()
+        for id in ids {
+            guard let i = history.firstIndex(where: { $0.id == id }), (history[i].pinnedAt != nil) != pinned else { continue }
+            history[i].pinnedAt = pinned ? at : nil
+            at += 0.001   // several pinned at once keep their order
+        }
         save()
     }
 
@@ -149,7 +165,8 @@ final class Store {
         save()
     }
 
-    func clear() { remove(Set(history.map(\.id))) }
+    /// Deletes everything except pinned entries.
+    func clear() { remove(Set(history.filter { $0.pinnedAt == nil }.map(\.id))) }
 
     private func deleteImage(_ c: Clip) {
         if c.kind == .image, !c.imageFile.isEmpty { try? FileManager.default.removeItem(at: imageURL(c)) }

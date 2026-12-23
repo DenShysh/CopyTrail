@@ -22,6 +22,8 @@ namespace Pasteboard
         readonly ToolTip tip;
         readonly PreviewForm preview;
         EditorForm editor;
+        DateTime pinClick;
+        bool pinHover;
         int pencilIndex = -1;
         bool pencilHover;          // text row whose icon turned into a pencil (after a click)
         Rectangle pencilRect;          // its tile, in list coordinates
@@ -31,7 +33,8 @@ namespace Pasteboard
         const double PencilAnimMs = 300;
         readonly ContextMenuStrip itemMenu;
         readonly Font textFont, textBold, metaFont, keyFont, titleFont, iconFont, iconSmall, tabIcon;
-        List<Clip> view = new List<Clip>();
+        List<Clip> view = new List<Clip>(); // pinned entries first
+        int pinCount;
         int tipIndex = -1, hoverIndex = -1;
         bool closeHover, searchIconHover, sortHover;
         bool newestFirst;
@@ -108,8 +111,12 @@ namespace Pasteboard
             };
             list.DrawRow = DrawRow;
             list.HeaderHeight = metaFont.Height + (int)(14 * s);
-            list.DrawHeader = DrawDayHeader;
-            list.ItemActivated += (o, e) => CopySelectedAndClose();
+            list.DrawHeader = DrawHeaderRow;
+            list.ItemActivated += (o, e) =>
+            {
+                // a fast second click on the pin button lands on whatever row has moved under it
+                if ((DateTime.Now - pinClick).TotalMilliseconds > SystemInformation.DoubleClickTime) CopySelectedAndClose();
+            };
             list.SelectedIndexChanged += (o, e) => { UpdateInfo(); header.Invalidate(); };
             list.MouseMove += ListMouseMove;
             list.MouseLeave += (o, e) => SetHover(-1);
@@ -122,6 +129,13 @@ namespace Pasteboard
                     return;
                 }
                 if (e.Button != MouseButtons.Left || i < 0) return;
+                if (OnPin(i, e.Location))
+                {
+                    if (e.Clicks > 1) return;
+                    pinClick = DateTime.Now;
+                    TogglePin(new List<Clip> { view[i] });
+                    return;
+                }
                 if ((ModifierKeys & (Keys.Shift | Keys.Control)) != 0) { header.Invalidate(); return; }
                 if (OnTile(i, e.Location)) { ResetPencil(); OpenEditor(view[i]); return; }
             };
@@ -534,7 +548,7 @@ namespace Pasteboard
         }
 
         // ---------------- data ----------------
-        void Reload()
+        void Reload(Clip select = null)
         {
             var source = app.Store.History;
             string q = search.Text.Trim();
@@ -549,20 +563,25 @@ namespace Pasteboard
             }
             view = q.Length >= MinQuery ? inTab.Where(c => c.Matches(q)).ToList() : inTab;
             if (newestFirst) view.Reverse();
+            var pinned = view.Where(c => c.Pinned).OrderBy(c => c.PinnedAt).ToList();
+            view = pinned.Concat(view.Where(c => !c.Pinned)).ToList();
+            pinCount = pinned.Count;
             list.AnchorBottom = !newestFirst;
 
             pencilIndex = -1;
             tileRects.Clear();
-            list.SetItems(view);
+            list.SetItems(view, pinCount);
             hoverIndex = -1;
             header.Invalidate();
-            SelectLast();
+            int keep = select == null ? -1 : view.IndexOf(select);
+            if (keep >= 0) list.SelectedIndex = keep; else SelectLast();
         }
 
         void SelectLast()
         {
             if (list.Items.Count == 0) { UpdateInfo(); return; }
-            list.SelectedIndex = newestFirst ? 0 : list.Items.Count - 1;
+            // the newest entry; a pinned one only when there is nothing else
+            list.SelectedIndex = newestFirst && pinCount < list.Items.Count ? pinCount : newestFirst ? 0 : list.Items.Count - 1;
         }
 
         Clip Selected => list.SelectedIndex >= 0 && list.SelectedIndex < view.Count ? view[list.SelectedIndex] : null;
@@ -619,6 +638,24 @@ namespace Pasteboard
             if (list.Items.Count > 0) list.SelectedIndex = Math.Min(i, list.Items.Count - 1);
         }
 
+        /// <summary>Pins the entries, or unpins them if all are pinned already.</summary>
+        void TogglePin(List<Clip> clips)
+        {
+            if (clips.Count == 0) return;
+            app.Store.SetPinned(clips, !clips.All(c => c.Pinned));
+            Reload(clips[0]);
+        }
+
+        ToolStripMenuItem PinItem()
+        {
+            var clips = SelectedClips;
+            bool unpin = clips.All(c => c.Pinned);
+            string n = clips.Count > 1 ? $" ({clips.Count})" : "";
+            var pin = Theme.Item((unpin ? L.T("Відкріпити", "Unpin") : L.T("Закріпити", "Pin")) + n, unpin ? Theme.GUnpin : Theme.GPin, (o, e) => TogglePin(clips));
+            pin.ShortcutKeyDisplayString = "Ctrl+P";
+            return pin;
+        }
+
         void BuildItemMenu()
         {
             itemMenu.Items.Clear();
@@ -631,6 +668,7 @@ namespace Pasteboard
                 var pm = Theme.Item(L.T("Разом як звичайний текст", "Together as plain text"), Theme.GText, (o, e) => CopySelectedAndClose(true));
                 pm.ShortcutKeyDisplayString = "Ctrl+Shift+C";
                 itemMenu.Items.Add(pm);
+                itemMenu.Items.Add(PinItem());
                 itemMenu.Items.Add(new ToolStripSeparator());
                 var dm = Theme.Item(L.T($"Видалити ({n})", $"Delete ({n})"), Theme.GDelete, (o, e) => DeleteSelected(), Theme.Danger);
                 dm.ShortcutKeyDisplayString = "Del";
@@ -655,6 +693,7 @@ namespace Pasteboard
             }
             else if (c.Kind != ClipKind.Text)
                 itemMenu.Items.Add(Theme.Item(L.T("Показати в провіднику", "Show in Explorer"), Theme.GFolder, (o, e) => app.OpenSource(c)));
+            itemMenu.Items.Add(PinItem());
             itemMenu.Items.Add(new ToolStripSeparator());
             var del = Theme.Item(L.T("Видалити", "Delete"), Theme.GDelete, (o, e) => DeleteSelected(), Theme.Danger);
             del.ShortcutKeyDisplayString = "Del";
@@ -688,6 +727,7 @@ namespace Pasteboard
                 case Keys.Control | Keys.Shift | Keys.C:
                     CopySelectedAndClose(true);
                     return true;
+                case Keys.Control | Keys.P: TogglePin(SelectedClips); return true;
                 case Keys.Control | Keys.D1: SetTab(TabAll); return true;
                 case Keys.Control | Keys.D2: SetTab(TabImages); return true;
                 case Keys.Control | Keys.D3: SetTab(TabText); return true;
@@ -771,8 +811,22 @@ namespace Pasteboard
                 list.Invalidate(list.ItemRect(i));
             }
             else if (!ph && pencilIndex >= 0) ResetPencil();
-            list.Cursor = ph ? Cursors.Hand : Cursors.Default;
+            bool pin = OnPin(i, e.Location);
+            list.Cursor = ph || pin ? Cursors.Hand : Cursors.Default;
             SetHover(i);
+            if (pin != pinHover)
+            {
+                pinHover = pin;
+                if (i >= 0) list.Invalidate(list.ItemRect(i));
+                tipIndex = -2; // force tooltip refresh
+            }
+            if (pin)
+            {
+                if (tipIndex == -4) return;
+                tipIndex = -4;
+                tip.SetToolTip(list, view[i].Pinned ? L.T("Відкріпити  (Ctrl+P)", "Unpin  (Ctrl+P)") : L.T("Закріпити вгорі  (Ctrl+P)", "Pin to the top  (Ctrl+P)"));
+                return;
+            }
             if (ph != pencilHover)
             {
                 pencilHover = ph;
@@ -813,15 +867,15 @@ namespace Pasteboard
             return d.ToString(d.Year == today.Year ? "d MMMM" : "d MMMM yyyy", Uk);
         }
 
-        void DrawDayHeader(Graphics g, Rectangle r, DateTime day)
+        void DrawHeaderRow(Graphics g, Rectangle r, int index)
         {
             if (headerFont == null) headerFont = Theme.Ui(8.25f, FontStyle.Bold);
             using (var bg = new SolidBrush(Theme.Surface)) g.FillRectangle(bg, r);
-            string t = DayTitle(day);
+            string t = index < pinCount ? L.T("Закріплені", "Pinned") : DayTitle(view[index].Time.Date);
             int x = r.X + (int)(12 * s);
             var ts = TextRenderer.MeasureText(t, headerFont);
             int ty = r.Bottom - ts.Height - (int)(3 * s);
-            TextRenderer.DrawText(g, t, headerFont, new Point(x, ty), Theme.Secondary);
+            TextRenderer.DrawText(g, t, headerFont, new Point(x, ty), Theme.Secondary, TextFormatFlags.PreserveGraphicsClipping);
             int ly = ty + ts.Height / 2;
             using (var pen = new Pen(Theme.Hairline))
                 g.DrawLine(pen, x + ts.Width + (int)(6 * s), ly, r.Right - (int)(12 * s), ly);
@@ -852,7 +906,7 @@ namespace Pasteboard
                 using (var p = Theme.Round(ir, 9 * s))
                 {
                     var clip = g.Clip;
-                    g.SetClip(p);
+                    g.SetClip(p, CombineMode.Intersect);
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     g.DrawImage(th, ir);
                     g.Clip = clip;
@@ -893,13 +947,21 @@ namespace Pasteboard
             }
 
             // time column on the right: clock time + L.T("N хв тому", "N min ago") for the last hour
-            if (timeFont == null) timeFont = Theme.Ui(10f, FontStyle.Bold);
-            int timeColW = Math.Max(TextRenderer.MeasureText("00:00", timeFont).Width, TextRenderer.MeasureText(L.T("59 хв тому", "59 min ago"), metaFont).Width);
-            int timeX = (int)card.Right - (int)(10 * s) - timeColW;
+            int timeColW = TimeColW, timeX = TimeX(r);
             int w = timeX - x - (int)(10 * s);
+            if (c.Pinned || hov)
+            {
+                var pr = PinRect(r);
+                w = pr.X - x - (int)(4 * s);
+                bool over = hov && pinHover;
+                if (over)
+                    using (var p = Theme.Round(pr, pr.Height / 2f))
+                    using (var b = new SolidBrush(Theme.AccentSoft)) g.FillPath(b, p);
+                Theme.DrawGlyph(g, !c.Pinned ? Theme.GPin : over ? Theme.GUnpin : Theme.GPinned, iconSmall, pr, c.Pinned || over ? Theme.Accent : Theme.Secondary);
+            }
             int lineH = textFont.Height, metaH = metaFont.Height;
             int top = cy - (lineH + metaH + (int)(2 * s)) / 2;
-            var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+            var flags = TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping;
 
             string main = c.Kind == ClipKind.Files
                 ? string.Join("  |  ", c.Text.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries).Select(Path.GetFileName))
@@ -907,7 +969,7 @@ namespace Pasteboard
             TextRenderer.DrawText(g, main, c.Used ? textBold : textFont, new Rectangle(x, top, w, lineH), Theme.Label, flags);
             TextRenderer.DrawText(g, MetaSource(c), metaFont, new Rectangle(x, top + lineH + (int)(2 * s), w, metaH), Theme.Secondary, flags);
 
-            var right = TextFormatFlags.Right | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+            var right = TextFormatFlags.Right | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping;
             string ago = Ago(c.Time);
             if (ago == null)
             {
@@ -920,6 +982,29 @@ namespace Pasteboard
                 TextRenderer.DrawText(g, ago, metaFont, new Rectangle(timeX - (int)(20 * s), top + lineH + (int)(2 * s), timeColW + (int)(20 * s), metaH), Theme.Accent, right);
             }
         }
+
+        int timeColW;
+        int TimeColW
+        {
+            get
+            {
+                if (timeFont == null) timeFont = Theme.Ui(10f, FontStyle.Bold);
+                if (timeColW == 0) timeColW = Math.Max(TextRenderer.MeasureText("00:00", timeFont).Width, TextRenderer.MeasureText(L.T("59 хв тому", "59 min ago"), metaFont).Width);
+                return timeColW;
+            }
+        }
+
+        /// <summary>Left edge of the time column in a row.</summary>
+        int TimeX(Rectangle row) => (int)(row.X + 4 * s + row.Width - 8 * s - 1) - (int)(10 * s) - TimeColW;
+
+        /// <summary>Round pin button left of the time: always on pinned rows, on others under the mouse.</summary>
+        Rectangle PinRect(Rectangle row)
+        {
+            int sz = (int)(24 * s);
+            return new Rectangle(TimeX(row) - sz - (int)(2 * s), row.Y + (row.Height - sz) / 2, sz, sz);
+        }
+
+        bool OnPin(int i, Point pt) => i >= 0 && i < view.Count && PinRect(list.ItemRect(i)).Contains(pt);
 
         double PencilProgress()
         {
@@ -964,7 +1049,7 @@ namespace Pasteboard
             {
                 var st = g.Save();
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-                g.SetClip(new RectangleF(wx - 1, wy - 2, ws.Width * (float)rev + 1, ws.Height + 4));
+                g.SetClip(new RectangleF(wx - 1, wy - 2, ws.Width * (float)rev + 1, ws.Height + 4), CombineMode.Intersect);
                 using (var b = new SolidBrush(Color.FromArgb(Math.Max(0, Math.Min(255, alpha)), Theme.Accent)))
                     g.DrawString(word, handFont, b, wx, wy, StringFormat.GenericTypographic);
                 g.Restore(st);

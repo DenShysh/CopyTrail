@@ -19,6 +19,8 @@ namespace Pasteboard
         public string Hash = "";      // image content hash (for de-duplication)
         public DateTime Time;
         public bool Used;
+        public DateTime PinnedAt;     // default = not pinned; pinned entries are shown on top in this order
+        public bool Pinned => PinnedAt != default(DateTime);
         public string Html = "";      // "HTML Format" clipboard data (links, bold, tables…), if the source offered it
         public string Rtf = "";       // Rich Text Format, if offered (Word, WordPad…)
         public bool HasFormatting => !string.IsNullOrEmpty(Html) || !string.IsNullOrEmpty(Rtf);             // was copied back from CopyTrail at least once (shown bold)
@@ -146,6 +148,7 @@ namespace Pasteboard
                 var old = History[dup];
                 History.RemoveAt(dup);
                 c.Used |= old.Used;
+                c.PinnedAt = old.PinnedAt;
                 if (c.Kind == ClipKind.Image && old.ImageFile != c.ImageFile)
                 {
                     // keep the already stored file, drop the new one
@@ -155,11 +158,24 @@ namespace Pasteboard
                 }
             }
             History.Add(c);
-            while (History.Count > MaxItems)
+            // pinned entries don't count towards the limit and are never pushed out by it
+            for (int extra = History.Count(x => !x.Pinned) - MaxItems; extra > 0; extra--)
             {
-                var gone = History[0];
-                History.RemoveAt(0);
+                var gone = History.First(x => !x.Pinned);
+                History.Remove(gone);
                 ReleaseImage(gone);
+            }
+            Save();
+        }
+
+        /// <summary>Pins or unpins. An entry keeps its place in time, so after unpinning it is back under its day.</summary>
+        public void SetPinned(IEnumerable<Clip> clips, bool pinned)
+        {
+            var at = DateTime.Now;
+            foreach (var c in clips.Where(x => x.Pinned != pinned))
+            {
+                c.PinnedAt = pinned ? at : default(DateTime);
+                at = at.AddTicks(1); // several pinned at once keep their order
             }
             Save();
         }
@@ -184,10 +200,11 @@ namespace Pasteboard
             }
         }
 
+        /// <summary>Deletes everything except pinned entries.</summary>
         public void ClearHistory()
         {
-            var list = History.ToList();
-            History.Clear();
+            var list = History.Where(x => !x.Pinned).ToList();
+            History.RemoveAll(x => !x.Pinned);
             foreach (var c in list) ReleaseImage(c);
             Save();
         }
@@ -243,9 +260,12 @@ namespace Pasteboard
                         };
                         if (ver >= 2) c.Used = r.ReadBoolean();
                         if (ver >= 3) { c.Html = r.ReadString(); c.Rtf = r.ReadString(); }
-                        if (c.Kind == ClipKind.Image && !File.Exists(Path.Combine(ImgDir, c.ImageFile))) continue;
                         list.Add(c);
                     }
+                    // Pins follow the list instead of being part of each entry: earlier versions stop reading before them,
+                    // so they can still open the file (a new format number would make them start with an empty history).
+                    if (r.BaseStream.Position < r.BaseStream.Length)
+                        foreach (var c in list) c.PinnedAt = new DateTime(r.ReadInt64(), DateTimeKind.Local);
                 }
             }
             catch
@@ -253,6 +273,7 @@ namespace Pasteboard
                 // damaged file: keep a copy for inspection and start fresh
                 try { File.Copy(path, path + ".bad", true); } catch { }
             }
+            list.RemoveAll(c => c.Kind == ClipKind.Image && !File.Exists(Path.Combine(ImgDir, c.ImageFile)));
             return list;
         }
 
@@ -279,6 +300,7 @@ namespace Pasteboard
                         w.Write(c.Html ?? "");
                         w.Write(c.Rtf ?? "");
                     }
+                    foreach (var c in list) w.Write(c.PinnedAt.Ticks);
                 }
                 if (File.Exists(path)) File.Replace(tmp, path, null);
                 else File.Move(tmp, path);

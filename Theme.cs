@@ -49,6 +49,9 @@ namespace Pasteboard
         public const string GSettings = "\uE713";
         public const string GKeyboard = "\uE765";
         public const string GInfo = "\uE946";
+        public const string GPin = "\uE718";
+        public const string GPinned = "\uE840";
+        public const string GUnpin = "\uE77A";
 
         static string Pick(params string[] names)
         {
@@ -65,7 +68,7 @@ namespace Pasteboard
         public static void DrawGlyph(Graphics g, string glyph, Font f, Rectangle r, Color c)
         {
             TextRenderer.DrawText(g, glyph, f, r, c,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.PreserveGraphicsClipping);
         }
 
         /// <summary>Small bitmap of a glyph for menus.</summary>
