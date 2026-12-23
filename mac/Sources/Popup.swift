@@ -60,7 +60,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     private let clipboard: Clipboard
     private weak var actions: PopupDelegate?
     private(set) var rows: [Row] = []
-    private var tab = Tab.all
+    private var filter = Tab.all
     private var hoverRow = -1
     /// When it was last closed: a click on the menu bar icon closes it first and must not reopen it.
     private(set) var hiddenAt = Date.distantPast
@@ -204,7 +204,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     // ---------- showing / hiding ----------
     func show(at p: NSPoint) {
         search.stringValue = ""
-        tab = .all   // every opening starts on "All"
+        filter = .all   // every opening starts on "All"
         if let area = (NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } ?? NSScreen.main)?.visibleFrame {
             var f = frame
             f.size.width = min(f.width, area.width)
@@ -236,13 +236,13 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
 
     private func reload() {
         let q = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        rows = Row.build(store.history, tab: tab, query: q, newestFirst: newestFirst)
+        rows = Row.build(store.history, tab: filter, query: q, newestFirst: newestFirst)
         hoverRow = -1
         table.reloadData()
         table.layoutSubtreeIfNeeded()
         anchor()
 
-        tabs.selectedSegment = tab.rawValue
+        tabs.selectedSegment = filter.rawValue
         for t in Tab.allCases {
             tabs.setToolTip("\(t.name) · \(store.history.filter(t.contains).count)   (⌘\(t.rawValue + 1))", forSegment: t.rawValue)
         }
@@ -287,7 +287,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         if n > 1 {
             s = L.t("виділено \(n) · ⌘C копіює разом", "\(n) selected · ⌘C copies together")
         } else if search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 {
-            s = L.t("знайдено \(shown) з ", "found \(shown) of ") + "\(store.history.filter(tab.contains).count)"
+            s = L.t("знайдено \(shown) з ", "found \(shown) of ") + "\(store.history.filter(filter.contains).count)"
         }
         count.stringValue = (clipboard.paused ? L.t("пауза · ", "paused · ") : "") + s
     }
@@ -375,7 +375,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
 
     private func setTab(_ i: Int) {
         let n = Tab.allCases.count
-        tab = Tab(rawValue: (i % n + n) % n)!
+        filter = Tab(rawValue: (i % n + n) % n)!
         reload()
     }
 
@@ -418,8 +418,8 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         case (kVK_F2, []): if let c = selected.first { edit(c) }
         case (kVK_Delete, .command): deleteSelected()
         case (kVK_ForwardDelete, []) where search.stringValue.isEmpty: deleteSelected()
-        case (kVK_Tab, .control): setTab(tab.rawValue + 1)
-        case (kVK_Tab, [.control, .shift]): setTab(tab.rawValue - 1)
+        case (kVK_Tab, .control): setTab(filter.rawValue + 1)
+        case (kVK_Tab, [.control, .shift]): setTab(filter.rawValue - 1)
         case (kVK_ANSI_1, .command): setTab(0)
         case (kVK_ANSI_2, .command): setTab(1)
         case (kVK_ANSI_3, .command): setTab(2)
