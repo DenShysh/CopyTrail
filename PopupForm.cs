@@ -859,6 +859,15 @@ namespace Pasteboard
             return L.T($"{(int)d.TotalMinutes} хв тому", $"{(int)d.TotalMinutes} min ago");
         }
 
+        /// <summary>Pinned entries have no day title above them, so older ones show the day under the time.</summary>
+        static string ShortDay(DateTime t)
+        {
+            var today = DateTime.Today;
+            if (t.Date == today) return null;
+            if (t.Date == today.AddDays(-1)) return L.T("вчора", "yesterday");
+            return t.ToString(t.Year == today.Year ? "d MMM" : "dd.MM.yyyy", Uk);
+        }
+
         static string DayTitle(DateTime d)
         {
             var today = DateTime.Today;
@@ -970,8 +979,8 @@ namespace Pasteboard
             TextRenderer.DrawText(g, MetaSource(c), metaFont, new Rectangle(x, top + lineH + (int)(2 * s), w, metaH), Theme.Secondary, flags);
 
             var right = TextFormatFlags.Right | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping;
-            string ago = Ago(c.Time);
-            if (ago == null)
+            string ago = Ago(c.Time), day = c.Pinned && ago == null ? ShortDay(c.Time) : null;
+            if (ago == null && day == null)
             {
                 int tfh = timeFont.Height;
                 TextRenderer.DrawText(g, c.Time.ToString("HH:mm"), timeFont, new Rectangle(timeX, cy - tfh / 2, timeColW, tfh), sel ? Theme.Accent : Theme.Label, right);
@@ -979,7 +988,7 @@ namespace Pasteboard
             else
             {
                 TextRenderer.DrawText(g, c.Time.ToString("HH:mm"), timeFont, new Rectangle(timeX, top - 1, timeColW, timeFont.Height), sel ? Theme.Accent : Theme.Label, right);
-                TextRenderer.DrawText(g, ago, metaFont, new Rectangle(timeX - (int)(20 * s), top + lineH + (int)(2 * s), timeColW + (int)(20 * s), metaH), Theme.Accent, right);
+                TextRenderer.DrawText(g, ago ?? day, metaFont, new Rectangle(timeX - (int)(20 * s), top + lineH + (int)(2 * s), timeColW + (int)(20 * s), metaH), ago == null ? Theme.Secondary : Theme.Accent, right);
             }
         }
 

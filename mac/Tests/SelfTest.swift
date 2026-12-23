@@ -166,6 +166,9 @@ enum SelfTest {
         store.clear()
         check(store.history.isEmpty, "unpinned entries are cleared")
 
+        check(ClipCell.shortDay(Date()) == "" && ClipCell.shortDay(Date(timeIntervalSinceNow: -86400)) == "вчора"
+              && ClipCell.shortDay(Date(timeIntervalSince1970: 1_600_000_000)).hasSuffix(".09.2020"), "older pinned entries show their day")
+
         // ---------- window titles ----------
         check(!WindowTitles.enabled && WindowTitles.current(of: getpid()) == nil, "window titles are off by default")
         let titled = Clip(kind: .text, text: "x", app: "Notes", title: "Shopping list")

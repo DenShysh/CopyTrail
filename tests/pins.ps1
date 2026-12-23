@@ -84,6 +84,7 @@ $b = New-Object Drawing.Bitmap 320, 200; $g = [Drawing.Graphics]::FromImage($b);
 $b.Save("$dir/images/a.png", [Drawing.Imaging.ImageFormat]::Png); $b.Dispose()
 $address = Clip 'Kyiv, 1 Khreshchatyk St.' 'Text' 4000; $s.Add($address)
 $s.Add((Clip 'https://github.com/DenShysh/CopyTrail' 'Text' 1600))
+Pin $s @($png) $false   # it was pinned above
 $s.Add($png)
 foreach ($i in 1..20) { $s.Add((Clip "Entry number $i with a text that is long enough to be cut off before the time column" 'Text' (100 - 5 * $i))) }
 $form = $formType.GetConstructors()[0].Invoke([object[]]@($app))

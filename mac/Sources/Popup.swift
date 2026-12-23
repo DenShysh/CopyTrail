@@ -684,6 +684,8 @@ final class ClipCell: NSView {
         time.stringValue = Self.format(c.time, "HH:mm")
         time.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
         ago.stringValue = Self.ago(c.time)
+        // pinned entries have no day title above them, so older ones show the day under the time
+        if pinned, ago.stringValue.isEmpty { ago.stringValue = Self.shortDay(c.time) }
         ago.font = .systemFont(ofSize: 11)
         ago.textColor = Look.secondary
         for l in [main, meta] {
@@ -714,6 +716,13 @@ final class ClipCell: NSView {
         let s = now.timeIntervalSince(d)
         guard s >= 0, s < 3600 else { return "" }
         return s < 60 ? L.t("щойно", "just now") : L.t("\(Int(s / 60)) хв тому", "\(Int(s / 60)) min ago")
+    }
+
+    static func shortDay(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return "" }
+        if cal.isDateInYesterday(d) { return L.t("вчора", "yesterday") }
+        return format(d, cal.isDate(d, equalTo: Date(), toGranularity: .year) ? "d MMM" : "dd.MM.yyyy")
     }
 
     /// Time · app · link, for tooltips and the image preview.
