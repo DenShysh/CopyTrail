@@ -17,6 +17,9 @@
     <key>LSUIElement</key><true/>
     <key>LSMultipleInstancesProhibited</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSDesktopFolderUsageDescription</key><string>Щоб вставити картинку з цієї теки разом із текстом. / To paste a picture from this folder together with text.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Щоб вставити картинку з цієї теки разом із текстом. / To paste a picture from this folder together with text.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Щоб вставити картинку з цієї теки разом із текстом. / To paste a picture from this folder together with text.</string>
     <key>NSHumanReadableCopyright</key><string>DenShy</string>
 </dict>
 </plist>

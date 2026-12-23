@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import CryptoKit
+import UniformTypeIdentifiers
 
 /// Watches the clipboard and puts history items back on it.
 /// macOS has no "clipboard changed" event, so the change counter is polled; the content is read only when it grows.
@@ -143,27 +144,88 @@ final class Clipboard: NSObject {
         return ok
     }
 
-    /// Several clips as one entry, oldest first: plain text joined by blank lines,
-    /// plus HTML (keeping formatting, images inline) for apps that take rich paste.
+    /// A picture inside a combined copy, in a format every app understands.
+    private struct Picture {
+        var data: Data, mime: String, ext: String
+
+        /// A picture file copied in Finder, or nil when it isn't one (or macOS doesn't let us read it).
+        init?(path: String) {
+            let url = URL(fileURLWithPath: path)
+            guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
+                  let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 30_000_000,
+                  let raw = try? Data(contentsOf: url) else { return nil }
+            if type == .png || type == .jpeg || type == .gif {
+                (data, mime, ext) = (raw, type.preferredMIMEType ?? "image/png", url.pathExtension)
+            } else if let png = Self.png(raw) {
+                (data, mime, ext) = (png, "image/png", "png")   // HEIC, TIFF, WebP…
+            } else { return nil }
+        }
+
+        init(png: Data) { (data, mime, ext) = (png, "image/png", "png") }
+
+        static func png(_ d: Data) -> Data? { NSBitmapImageRep(data: d)?.representation(using: .png, properties: [:]) }
+        var asPNG: Data? { mime == "image/png" ? data : Self.png(data) }
+    }
+
+    /// Several clips as one entry, oldest first. Every app takes the richest form it knows: HTML (browsers, Google Docs),
+    /// RTFD (Notes, Mail, Pages, TextEdit), a bare picture when there is exactly one, or plain text joined by blank lines.
     @discardableResult
     func copyTogether(_ clips: [Clip], plain: Bool = false) -> Bool {
         let clips = clips.sorted { $0.time < $1.time }
-        let text = clips.filter { $0.kind != .image }.map(\.text).joined(separator: "\n\n")
+        if !plain, clips.allSatisfy({ $0.kind == .files }) {   // only files: they stay files
+            var all = Clip(kind: .files)
+            all.text = clips.map(\.text).joined(separator: "\n")
+            let ok = copy(all)
+            if ok { store.markUsed(clips.map(\.id)) }
+            return ok
+        }
+
+        var texts: [String] = [], html = "<meta charset=\"utf-8\">", pictures: [Picture] = []
+        let rich = NSMutableAttributedString()
+        func paragraph(_ a: NSAttributedString) {
+            if rich.length > 0 { rich.append(NSAttributedString(string: "\n\n", attributes: [.font: NSFont.systemFont(ofSize: 14)])) }
+            rich.append(a)
+        }
+        func addText(_ t: String) {
+            texts.append(t)
+            html += "<p>\(RichText.escape(t).replacingOccurrences(of: "\n", with: "<br>"))</p>"
+            paragraph(NSAttributedString(string: t, attributes: [.font: NSFont.systemFont(ofSize: 14)]))
+        }
+        func addPicture(_ p: Picture) {
+            pictures.append(p)
+            html += "<p><img src=\"data:\(p.mime);base64,\(p.data.base64EncodedString())\"></p>"
+            let file = FileWrapper(regularFileWithContents: p.data)
+            file.preferredFilename = "picture\(pictures.count).\(p.ext)"
+            paragraph(NSAttributedString(attachment: NSTextAttachment(fileWrapper: file)))
+        }
+
+        for c in clips {
+            switch c.kind {
+            case .image:
+                if let png = try? Data(contentsOf: store.imageURL(c)) { addPicture(Picture(png: png)) }
+            case .files:
+                for path in c.paths {
+                    if !plain, let p = Picture(path: path) { addPicture(p) } else { addText(path) }
+                }
+            case .text where c.html.isEmpty:
+                addText(c.text)
+            case .text:
+                texts.append(c.text)
+                html += "<div>\(RichText.fragment(c.html))</div>"
+                paragraph(RichText.attributed(c))
+            }
+        }
+
         let item = NSPasteboardItem()
+        let text = texts.joined(separator: "\n\n")
         if !text.isEmpty { item.setString(text, forType: .string) }
         if !plain || text.isEmpty {
-            var html = "<meta charset=\"utf-8\">"
-            for c in clips {
-                if c.kind == .image {
-                    guard let png = try? Data(contentsOf: store.imageURL(c)) else { continue }
-                    html += "<p><img src=\"data:image/png;base64,\(png.base64EncodedString())\"></p>"
-                } else if c.kind == .text, !c.html.isEmpty {
-                    html += "<div>\(RichText.fragment(c.html))</div>"
-                } else {
-                    html += "<p>\(RichText.escape(c.text).replacingOccurrences(of: "\n", with: "<br>"))</p>"
-                }
-            }
             item.setString(html, forType: .html)
+            let all = NSRange(location: 0, length: rich.length)
+            if pictures.isEmpty {
+                if let d = rich.rtf(from: all) { item.setData(d, forType: .rtf) }
+            } else if let d = rich.rtfd(from: all) { item.setData(d, forType: .init("com.apple.flat-rtfd")) }
+            if pictures.count == 1, let png = pictures[0].asPNG { item.setData(png, forType: .png) }
         }
         let ok = write([item])
         if ok { store.markUsed(clips.map(\.id)) }

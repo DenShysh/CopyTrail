@@ -109,6 +109,25 @@ enum SelfTest {
         clip.copyTogether(store.history)
         check(pb.string(forType: .html)?.contains("data:image/png;base64") == true && pb.string(forType: .string)?.contains("Привіт\n\n") == true, "copies several together")
 
+        // text together with a picture file from Finder: the picture itself, not its path
+        let shotFile = dir.appendingPathComponent("Знімок екрана.png"), note = dir.appendingPathComponent("note.txt")
+        try? pic.write(to: shotFile)
+        try? Data("n".utf8).write(to: note)
+        let word = Clip(kind: .text, text: "Лінки працюють"), pictureFile = Clip(kind: .files, text: shotFile.path)
+        let flat = NSPasteboard.PasteboardType("com.apple.flat-rtfd")
+        clip.copyTogether([word, pictureFile])
+        check(pb.string(forType: .string) == "Лінки працюють", "text + picture file: no path in the text")
+        check(pb.string(forType: .html)?.contains("data:image/png;base64," + pic.base64EncodedString()) == true, "text + picture file: picture in HTML")
+        let rtfd = pb.data(forType: flat).flatMap { NSAttributedString(rtfd: $0, documentAttributes: nil) }
+        check(rtfd?.containsAttachments(in: NSRange(location: 0, length: rtfd!.length)) == true && rtfd!.string.contains("Лінки працюють"), "text + picture file: picture for Notes and Mail")
+        check(pb.data(forType: .png) == pic, "text + picture file: bare picture")
+        clip.copyTogether([word, Clip(kind: .files, text: note.path)])
+        check(pb.string(forType: .string) == "Лінки працюють\n\n\(note.path)" && pb.data(forType: .png) == nil, "text + another file: path as before")
+        clip.copyTogether([word, pictureFile], plain: true)
+        check(pb.types?.contains(.html) == false && pb.string(forType: .string)?.hasSuffix(shotFile.path) == true, "plain text keeps the path")
+        clip.copyTogether([pictureFile, Clip(kind: .files, text: note.path)])
+        check((pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.count == 2, "only files: paste as files")
+
         // ---------- disk ----------
         store.flush()
         let again = Store(dir: dir)
