@@ -23,7 +23,7 @@ function Clip($k, $text, $image) {
 function Combine($clips, [bool]$plain) {
     $list = [Activator]::CreateInstance([Collections.Generic.List``1].MakeGenericType($clipType))
     foreach ($c in $clips) { [void]$list.GetType().GetMethod('Add').Invoke($list, [object[]]@($c)) }
-    $a = [object[]]@($list, $dir, $plain, $null, $null)
+    $a = [object[]]@($list, [string]$dir, $plain, $null, $null)
     [void]$combine.Invoke($null, $a)
     return @{ text = $a[3]; html = $a[4] }
 }
