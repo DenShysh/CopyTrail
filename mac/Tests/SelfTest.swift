@@ -166,10 +166,16 @@ enum SelfTest {
                 }
                 let b = CGFloat(behind)
                 let back = over(.windowBackgroundColor, Look.tint, [b, b, b])
-                for (what, c) in [("small", Look.secondary), ("main", NSColor.labelColor)] {
-                    let l = [lum(over(c, nil, back)), lum(back)].sorted()
-                    let ratio = (l[1] + 0.05) / (l[0] + 0.05)
-                    check(ratio >= 4.5, "\(what) text contrast \(String(format: "%.1f", ratio)):1 (\(name.rawValue))")
+                // plain row, then a selected row with every accent colour macOS offers
+                let accents: [(String, NSColor?)] = [("plain row", nil), ("blue", .systemBlue), ("purple", .systemPurple), ("pink", .systemPink), ("red", .systemRed),
+                                                     ("orange", .systemOrange), ("yellow", .systemYellow), ("green", .systemGreen), ("graphite", .systemGray)]
+                for (accent, color) in accents {
+                    let row = color.map { over($0, Look.selection, back) } ?? back
+                    for (what, c) in [("small", Look.secondary), ("main", NSColor.labelColor)] {
+                        let l = [lum(over(c, nil, row)), lum(row)].sorted()
+                        let ratio = (l[1] + 0.05) / (l[0] + 0.05)
+                        check(ratio >= 4.5, "\(what) text contrast \(String(format: "%.1f", ratio)):1 (\(name.rawValue), \(accent))")
+                    }
                 }
             }
         }
@@ -180,7 +186,7 @@ enum SelfTest {
         HotKeyCenter.shared.unregister()
 
         // ---------- window ----------
-        func fill() {
+        @MainActor func fill() {
             store.clear()
             let now = Date()
             func add(_ min: Double, _ c: Clip, _ d: Data? = nil) { var c = c; c.time = now.addingTimeInterval(-min * 60); store.add(c, imageData: d) }
@@ -193,6 +199,23 @@ enum SelfTest {
             add(0, Clip(kind: .text, text: "Привіт! Надсилаю адресу: вул. Хрещатик, 1, Київ", app: "Telegram"))
         }
         UserDefaults.standard.set(false, forKey: "NewestFirst")
+
+        // "selftest <folder> -AppleAccentColor 5": only pictures of the list with that accent colour, for this process alone
+        if let accent = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["AppleAccentColor"] {
+            fill()
+            let c = NSColor.controlAccentColor.usingColorSpace(.sRGB)!
+            print("accent \(accent): " + String(format: "#%02X%02X%02X", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255)))
+            for (theme, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                app.appearance = NSAppearance(named: name)
+                let p = Popup(store: store, clipboard: clip, actions: Actions())
+                let f = NSScreen.main!.visibleFrame
+                p.show(at: NSPoint(x: f.midX, y: f.midY))
+                _ = p.handleKey(key(kVK_UpArrow, .shift))
+                shot(p, out.appendingPathComponent("accent\(accent)-\(theme).png"))
+                p.hide()
+            }
+            exit(failed == 0 ? 0 : 1)
+        }
         let actions = Actions()
         fill()
         for (lang, dark) in [("uk", false), ("en", true)] {

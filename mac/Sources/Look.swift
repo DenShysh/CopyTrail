@@ -6,6 +6,7 @@ enum Look {
     static let secondary = NSColor.labelColor.withAlpha(0.72)
     static let line = NSColor.labelColor.withAlpha(0.2)
     static let tint: CGFloat = 0.85
+    static let selection: CGFloat = 0.2   // accent colour behind a selected row
 }
 
 extension NSColor {

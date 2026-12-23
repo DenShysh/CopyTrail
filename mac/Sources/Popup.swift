@@ -503,7 +503,7 @@ final class CardRow: NSTableRowView {
     override func drawBackground(in dirtyRect: NSRect) {
         guard isSelected || hovered else { return }
         let p = NSBezierPath(roundedRect: bounds.insetBy(dx: 8.5, dy: 2.5), xRadius: 11, yRadius: 11)
-        (isSelected ? NSColor.controlAccentColor.withAlphaComponent(0.2) : NSColor.labelColor.withAlphaComponent(0.05)).setFill()
+        (isSelected ? NSColor.controlAccentColor.withAlphaComponent(Look.selection) : NSColor.labelColor.withAlphaComponent(0.05)).setFill()
         p.fill()
         if isSelected {
             NSColor.controlAccentColor.withAlphaComponent(0.8).setStroke()

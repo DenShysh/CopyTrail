@@ -8,3 +8,9 @@ swiftc -swift-version 5 -parse-as-library -D SELFTEST -module-name CopyTrail \
   Sources/*.swift Tests/*.swift -o build-test/selftest
 cp icon.png build-test/
 ./build-test/selftest build-test
+
+# The list with every accent colour of macOS (-1 graphite, 0 red, 1 orange, 2 yellow, 3 green, 4 blue, 5 purple, 6 pink).
+# The argument changes the colour for this process only, not the system setting.
+for ACCENT in -1 0 1 2 3 4 5 6; do
+  ./build-test/selftest build-test -AppleAccentColor "$ACCENT" | grep -E "^accent|FAIL"
+done
