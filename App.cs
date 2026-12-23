@@ -138,7 +138,10 @@ namespace Pasteboard
                     Store.ClearHistory();
             }, Theme.Danger));
             settings.DropDownItems.Add(new ToolStripSeparator());
-            settings.DropDownItems.Add(Theme.Item(L.T("Про програму", "About"), Theme.GInfo, (s, e) => OpenAbout()));
+            var about = Theme.Item(L.T("Про програму", "About"), Theme.GInfo, (s, e) => OpenAbout());
+            about.ShortcutKeyDisplayString = typeof(PasteboardApp).Assembly.GetName().Version.ToString(3); // shown on the right of the row
+            about.ShowShortcutKeys = true;
+            settings.DropDownItems.Add(about);
             menu.Items.Add(settings);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Theme.Item(L.T("Вихід", "Exit"), Theme.GClose, (s, e) => ExitThread()));
