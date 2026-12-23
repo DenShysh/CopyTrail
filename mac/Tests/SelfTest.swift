@@ -121,6 +121,20 @@ enum SelfTest {
         check(store.history.count == Store.maxItems && store.history.first?.text == "n5", "keeps the last \(Store.maxItems)")
         store.clear()
 
+        // ---------- window titles ----------
+        check(!WindowTitles.enabled && WindowTitles.current(of: getpid()) == nil, "window titles are off by default")
+        let titled = Clip(kind: .text, text: "x", app: "Notes", title: "Shopping list")
+        check(titled.source == "Notes · Shopping list" && titled.matches("shopping"), "window title is shown and searchable")
+        check(Clip(kind: .text, app: "Safari", title: "News - Safari").source == "News - Safari", "app name is not repeated")
+        // history written before titles existed
+        let oldDir = dir.appendingPathComponent("old")
+        try? FileManager.default.createDirectory(at: oldDir, withIntermediateDirectories: true)
+        let enc = PropertyListEncoder()
+        var plist = (try? PropertyListSerialization.propertyList(from: enc.encode([titled]), format: nil)) as? [[String: Any]] ?? []
+        plist[0]["title"] = nil
+        try? PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(to: oldDir.appendingPathComponent("history.plist"))
+        check(Store(dir: oldDir).history.map(\.text) == ["x"], "older history still loads")
+
         // ---------- text ----------
         let m = KeyboardMaps.builtIn
         func tool(_ t: TextTool, _ s: String) -> String { TextTools.apply(t, to: NSAttributedString(string: s), maps: m).string }

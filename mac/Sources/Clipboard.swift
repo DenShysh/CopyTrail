@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CryptoKit
 
 /// Watches the clipboard and puts history items back on it.
@@ -48,10 +49,12 @@ final class Clipboard: NSObject {
         let types = pasteboard.types ?? []
         guard !types.contains(where: { Self.privateTypes.contains($0.rawValue) }) else { return }
 
-        let appName = NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
+        let front = NSWorkspace.shared.frontmostApplication
+        let appName = front?.localizedName ?? ""
+        let title = front.flatMap { WindowTitles.current(of: $0.processIdentifier) }
         let files = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         if !files.isEmpty {
-            store.add(Clip(kind: .files, text: files.map(\.path).joined(separator: "\n"), app: appName))
+            store.add(Clip(kind: .files, text: files.map(\.path).joined(separator: "\n"), app: appName, title: title))
             return onChange()
         }
 
@@ -62,12 +65,12 @@ final class Clipboard: NSObject {
         let onlyAddress = text.range(of: #"^(https?|data|blob):\S+$"#, options: .regularExpression) != nil
         if hasImage, text.isEmpty || onlyAddress, let (png, w, h) = readImage() {
             let hash = SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
-            store.add(Clip(kind: .image, app: appName, url: url, width: w, height: h, hash: hash), imageData: png)
+            store.add(Clip(kind: .image, app: appName, url: url, width: w, height: h, hash: hash, title: title), imageData: png)
             return onChange()
         }
 
         guard text.utf16.count <= Self.maxText, text.contains(where: { !$0.isWhitespace }) else { return }
-        var c = Clip(kind: .text, text: text, app: appName, url: url)
+        var c = Clip(kind: .text, text: text, app: appName, url: url, title: title)
         // keep rich formatting (links, bold, lists, tables) so it pastes back the same
         if let html = pasteboard.string(forType: .html), html.utf16.count <= Self.maxRich { c.html = html }
         if let rtf = pasteboard.data(forType: .rtf), rtf.count <= Self.maxRich { c.rtf = rtf }

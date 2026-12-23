@@ -15,6 +15,7 @@ struct Clip: Codable, Identifiable {
     var used = false     // was copied back from CopyTrail at least once (shown bold)
     var html = ""
     var rtf: Data?
+    var title: String?   // window title, only with the option on; optional so that older history files still load
 
     var hasFormatting: Bool { !html.isEmpty || rtf != nil }
     var paths: [String] { text.split(separator: "\n").map(String.init) }
@@ -32,7 +33,9 @@ struct Clip: Codable, Identifiable {
     var source: String {
         if !url.isEmpty { return url }
         if kind == .files, let first = paths.first { return (first as NSString).deletingLastPathComponent }
-        return app
+        guard let title, !title.isEmpty else { return app }
+        // window titles often already contain the app name
+        return app.isEmpty || title.localizedCaseInsensitiveContains(app) ? title : "\(app) · \(title)"
     }
 
     /// A single-line link or path: shown in the Links tab.
@@ -47,7 +50,7 @@ struct Clip: Codable, Identifiable {
     }
 
     func matches(_ q: String) -> Bool {
-        [text, url, app].contains { $0.range(of: q, options: .caseInsensitive) != nil }
+        [text, url, app, title ?? ""].contains { $0.range(of: q, options: .caseInsensitive) != nil }
     }
 
     func isSame(as o: Clip) -> Bool {

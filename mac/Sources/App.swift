@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, PopupDelegate {
     func popupEdit(_ c: Clip) {
         let ed = Editor(c, onCopy: { [weak self] text, formatted in
             guard let self else { return }
-            var new = Clip(kind: .text, text: text.string, app: c.app, url: c.url, used: true)
+            var new = Clip(kind: .text, text: text.string, app: c.app, url: c.url, used: true, title: c.title)
             if formatted {
                 let all = NSRange(location: 0, length: text.length)
                 new.rtf = text.rtf(from: all)
@@ -151,6 +151,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, PopupDelegate {
         lang.submenu = langs
         m.addItem(lang)
         m.add(L.t("Запускати під час входу", "Open at login"), "power", checked: SMAppService.mainApp.status == .enabled) { [weak self] in self?.toggleAutostart() }
+        let titles = m.add(L.t("Записувати заголовки вікон", "Record window titles"), "macwindow") { [weak self] in self?.toggleTitles() }
+        titles.state = !WindowTitles.enabled ? .off : WindowTitles.allowed ? .on : .mixed
         m.addItem(.separator())
         m.add(L.t("Відкрити теку з даними", "Open data folder"), "folder") { [weak self] in
             guard let self else { return }
@@ -196,6 +198,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, PopupDelegate {
         popup.hide()
         popup = Popup(store: store, clipboard: clipboard, actions: self)
         updateTexts()
+    }
+
+    private func toggleTitles() {
+        if !WindowTitles.enabled {
+            WindowTitles.enabled = true
+            if !WindowTitles.allowed { popup.hide(); WindowTitles.askPermission() }
+        } else if WindowTitles.allowed {
+            WindowTitles.enabled = false
+        } else {
+            // on, but macOS doesn't allow it (yet, or after an update of the app)
+            popup.hide()
+            if Self.alert(L.t("macOS не дозволяє читати заголовки вікон", "macOS doesn't allow reading window titles"),
+                          L.t("Увімкніть CopyTrail у «Приватність і безпека» → «Універсальний доступ». Якщо він там уже ввімкнений, видаліть його зі списку й додайте знову: після оновлення програми macOS забуває дозвіл.",
+                              "Turn on CopyTrail in Privacy & Security → Accessibility. If it is already on there, remove it from the list and add it again: macOS forgets the permission after the app is updated."),
+                          buttons: [L.t("Відкрити Параметри", "Open Settings"), L.t("Вимкнути опцію", "Turn the option off")]) {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+            } else { WindowTitles.enabled = false }
+        }
     }
 
     private func toggleAutostart() {

@@ -602,7 +602,7 @@ final class ClipCell: NSView {
 
     /// Time · app · link, for tooltips and the image preview.
     static func details(_ c: Clip) -> String {
-        [format(c.time, "dd.MM.yyyy HH:mm"), c.app, String(c.url.prefix(120))].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        [format(c.time, "dd.MM.yyyy HH:mm"), c.app, String((c.url.isEmpty ? c.title ?? "" : c.url).prefix(120))].filter { !$0.isEmpty }.joined(separator: "  ·  ")
     }
 
     override func layout() {
