@@ -5,7 +5,7 @@ Unicode true
 ; their history moves to %LOCALAPPDATA%\CopyTrail by itself when CopyTrail starts.
 !define TITLE    "CopyTrail"
 !define APP      "CopyTrail"
-!define VERSION  "1.4.233"
+!define VERSION  "1.4.243"
 !define EXE      "CopyTrail.exe"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall"
 !define UNINST   "${UNINSTALL}\CopyTrail"

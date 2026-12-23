@@ -133,7 +133,9 @@ namespace Pasteboard
             settings.DropDownItems.Add(Theme.Item(L.T("Відкрити теку з даними", "Open data folder"), Theme.GFolder, (s, e) => Process.Start("explorer.exe", "\"" + Store.Dir + "\"")));
             settings.DropDownItems.Add(Theme.Item(L.T("Очистити історію…", "Clear history…"), Theme.GDelete, (s, e) =>
             {
-                if (MessageBox.Show(L.T("Видалити всю історію?", "Delete the whole history?"), "CopyTrail",
+                string ask = L.T("Видалити всю історію?", "Delete the whole history?");
+                if (Store.History.Any(c => c.Pinned)) ask += "\n" + L.T("Закріплені записи залишаться.", "Pinned entries will stay.");
+                if (MessageBox.Show(ask, "CopyTrail",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Store.ClearHistory();
             }, Theme.Danger));

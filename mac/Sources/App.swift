@@ -189,7 +189,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, PopupDelegate {
 
     private func clearHistory() {
         popup.hide()
-        if Self.alert(L.t("Видалити всю історію?", "Delete the whole history?"), buttons: [L.t("Видалити", "Delete"), L.t("Скасувати", "Cancel")]) { store.clear() }
+        let pins = store.history.contains { $0.pinnedAt != nil }
+        if Self.alert(L.t("Видалити всю історію?", "Delete the whole history?"), pins ? L.t("Закріплені записи залишаться.", "Pinned entries will stay.") : "", buttons: [L.t("Видалити", "Delete"), L.t("Скасувати", "Cancel")]) { store.clear() }
     }
 
     private func setLanguage(_ code: String) {

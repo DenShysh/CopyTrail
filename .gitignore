@@ -15,3 +15,4 @@ obj/
 mac/build/
 mac/build-test/
 .DS_Store
+test-shots/

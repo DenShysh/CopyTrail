@@ -26,18 +26,20 @@ enum Tab: Int, CaseIterable {
 }
 
 enum Row {
+    case pins
     case day(Date)
     case clip(Clip)
 
     var clip: Clip? { if case .clip(let c) = self { return c } else { return nil } }
 
-    /// The list as shown: filtered, in the chosen order, with a title before each day.
+    /// The list as shown: filtered, in the chosen order, with a title before each day. Pinned entries come first.
     static func build(_ history: [Clip], tab: Tab, query: String, newestFirst: Bool) -> [Row] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         var clips = history.filter { tab.contains($0) && (q.count < 2 || $0.matches(q)) }
         if newestFirst { clips.reverse() }
-        var rows: [Row] = [], day: Date?
-        for c in clips {
+        let pinned = clips.filter { $0.pinnedAt != nil }.sorted { $0.pinnedAt! < $1.pinnedAt! }
+        var rows: [Row] = pinned.isEmpty ? [] : [.pins] + pinned.map(Row.clip), day: Date?
+        for c in clips where c.pinnedAt == nil {
             let d = Calendar.current.startOfDay(for: c.time)
             if d != day { rows.append(.day(d)); day = d }
             rows.append(.clip(c))
@@ -59,7 +61,9 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     private let store: Store
     private let clipboard: Clipboard
     private weak var actions: PopupDelegate?
+    /// Pinned rows, then the rest. Everywhere below a "row" is an index in this list; the two tables show its two parts.
     private(set) var rows: [Row] = []
+    private var split = 0   // the first row that is not in the pinned part
     private var filter = Tab.all
     private var hoverRow = -1
     /// When it was last closed: a click on the menu bar icon closes it first and must not reopen it.
@@ -68,6 +72,13 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     private let search = NSSearchField()
     private let table = ListTable()
     private let scroll = NSScrollView()
+    /// Pinned entries have their own area at the top, so they stay in view wherever the rest is scrolled.
+    private let pinTable = ListTable()
+    private let pinScroll = NSScrollView()
+    private let pinLine = LineView()
+    private lazy var pinHeight = pinScroll.heightAnchor.constraint(equalToConstant: 0)
+    private var anchorRow: Int?, cursorRow: Int?   // selection with ⇧↑ and ⇧↓
+    private var pinClick = Date.distantPast
     private let count = NSTextField(labelWithString: "")
     private let tabs = NSSegmentedControl()
     private let sort = NSButton()
@@ -142,28 +153,31 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         header.spacing = 8
         header.setCustomSpacing(12, after: tabs)
 
-        table.addTableColumn(NSTableColumn(identifier: .init("clip")))
-        table.headerView = nil
-        table.style = .fullWidth
-        table.backgroundColor = .clear
-        table.intercellSpacing = .zero
-        table.allowsMultipleSelection = true
-        table.allowsEmptySelection = true
-        table.dataSource = self
-        table.delegate = self
-        table.target = self
-        table.doubleAction = #selector(doubleClicked)
-        table.onHover = { [weak self] in self?.setHover($0) }
-        let menu = NSMenu()
-        menu.delegate = self
-        menu.autoenablesItems = false
-        table.menu = menu
+        for (table, scroll) in [(pinTable, pinScroll), (table, scroll)] {
+            table.addTableColumn(NSTableColumn(identifier: .init("clip")))
+            table.headerView = nil
+            table.style = .fullWidth
+            table.backgroundColor = .clear
+            table.intercellSpacing = .zero
+            table.allowsMultipleSelection = true
+            table.allowsEmptySelection = true
+            table.dataSource = self
+            table.delegate = self
+            table.target = self
+            table.doubleAction = #selector(doubleClicked)
+            table.onHover = { [weak self, unowned table] in self?.hover(table, $0) }
+            table.onPress = { [weak self, unowned table] in self?.pressed(table, $0) ?? false }
+            let menu = NSMenu()
+            menu.delegate = self
+            menu.autoenablesItems = false
+            table.menu = menu
 
-        scroll.documentView = table
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.scrollerStyle = .overlay
-        scroll.automaticallyAdjustsContentInsets = false
+            scroll.documentView = table
+            scroll.drawsBackground = false
+            scroll.hasVerticalScroller = true
+            scroll.scrollerStyle = .overlay
+            scroll.automaticallyAdjustsContentInsets = false
+        }
 
         empty.alignment = .center
         empty.textColor = Look.secondary
@@ -176,7 +190,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         search.delegate = self
         search.focusRingType = .none
 
-        for v in [header, scroll, empty, search] {
+        for v in [header, pinScroll, scroll, pinLine, empty, search] {
             v.translatesAutoresizingMaskIntoConstraints = false
             back.addSubview(v)
         }
@@ -187,7 +201,15 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
             header.leadingAnchor.constraint(equalTo: back.leadingAnchor, constant: 14),
             header.trailingAnchor.constraint(equalTo: back.trailingAnchor, constant: -14),
             header.heightAnchor.constraint(equalToConstant: 28),
-            scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
+            pinScroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
+            pinScroll.leadingAnchor.constraint(equalTo: back.leadingAnchor),
+            pinScroll.trailingAnchor.constraint(equalTo: back.trailingAnchor),
+            pinHeight,
+            pinLine.topAnchor.constraint(equalTo: pinScroll.bottomAnchor),
+            pinLine.leadingAnchor.constraint(equalTo: back.leadingAnchor),
+            pinLine.trailingAnchor.constraint(equalTo: back.trailingAnchor),
+            pinLine.heightAnchor.constraint(equalToConstant: 1),
+            scroll.topAnchor.constraint(equalTo: pinScroll.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: back.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: back.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: search.topAnchor, constant: -8),
@@ -234,12 +256,18 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     // ---------- data ----------
     func refresh() { if isVisible { reload() } }
 
-    private func reload() {
+    /// Reads the history again. Selects the given entry, or the newest one.
+    private func reload(select keep: UUID? = nil) {
         let q = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         rows = Row.build(store.history, tab: filter, query: q, newestFirst: newestFirst)
+        split = rows.firstIndex { if case .day = $0 { return true } else { return false } } ?? rows.count
         hoverRow = -1
-        table.reloadData()
-        table.layoutSubtreeIfNeeded()
+        anchorRow = nil
+        cursorRow = nil
+        for t in [pinTable, table] {
+            t.reloadData()
+            t.layoutSubtreeIfNeeded()
+        }
         anchor()
 
         tabs.selectedSegment = filter.rawValue
@@ -257,14 +285,28 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
             empty.stringValue = q.count >= 2 ? L.t("Нічого не знайдено", "Nothing found") : L.t("Тут поки порожньо", "Nothing here yet")
         }
 
-        let last = newestFirst ? rows.firstIndex { $0.clip != nil } : rows.lastIndex { $0.clip != nil }
+        if let keep, let row = rows.firstIndex(where: { $0.clip?.id == keep }) { return select(row) }
+        // the newest entry; a pinned one only when there is nothing else
+        let last = newestFirst ? rows.indices.first { $0 >= split && rows[$0].clip != nil } ?? rows.firstIndex { $0.clip != nil }
+                               : rows.lastIndex { $0.clip != nil }
         if let last { select(last) } else { updateCount() }
-        if newestFirst, !rows.isEmpty { table.scrollRowToVisible(0) }
+        if newestFirst, split < rows.count { table.scrollRowToVisible(0) }
     }
 
     /// With "newest at bottom" a short list sits at the bottom, like in a chat.
+    /// Pinned rows get the height they need, but leave more than half of the list to the rest.
     private func anchor() {
-        let content = rows.isEmpty ? 0 : table.rect(ofRow: rows.count - 1).maxY
+        contentView?.layoutSubtreeIfNeeded()
+        let room = pinScroll.frame.height + scroll.frame.height
+        let pins = split == 0 ? 0 : pinTable.rect(ofRow: split - 1).maxY
+        let height = min(pins, split == rows.count ? room : (room * 0.45).rounded())
+        if pinHeight.constant != height {
+            pinHeight.constant = height
+            contentView?.layoutSubtreeIfNeeded()
+        }
+        pinLine.isHidden = split == 0 || split == rows.count
+
+        let content = table.numberOfRows == 0 ? 0 : table.rect(ofRow: table.numberOfRows - 1).maxY
         let gap = newestFirst ? 0 : max(0, scroll.bounds.height - content)
         if scroll.contentInsets.top != gap {
             scroll.contentInsets.top = gap
@@ -273,12 +315,42 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         }
     }
 
-    private func select(_ row: Int) {
-        table.selectRowIndexes([row], byExtendingSelection: false)
-        table.scrollRowToVisible(row)
+    /// The table that shows the row, and its number there.
+    private func place(_ row: Int) -> (table: ListTable, row: Int) { row < split ? (pinTable, row) : (table, row - split) }
+    private func offset(_ t: NSTableView) -> Int { t === pinTable ? 0 : split }
+
+    private var selectedRows: IndexSet {
+        pinTable.selectedRowIndexes.union(IndexSet(table.selectedRowIndexes.map { $0 + split }))
     }
 
-    private var selected: [Clip] { table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].clip : nil } }
+    private func select(_ set: IndexSet, show row: Int) {
+        pinTable.selectRowIndexes(IndexSet(set.filter { $0 < split }), byExtendingSelection: false)
+        table.selectRowIndexes(IndexSet(set.filter { $0 >= split }.map { $0 - split }), byExtendingSelection: false)
+        let p = place(row)
+        p.table.scrollRowToVisible(p.row)
+    }
+
+    private func select(_ row: Int) { select([row], show: row) }
+
+    private var selected: [Clip] { selectedRows.compactMap { rows.indices.contains($0) ? rows[$0].clip : nil } }
+
+    /// Before a table handles a click. The two tables act as one list: a plain click in one clears the selection in the other,
+    /// a ⇧click can reach from one into the other. True if there is nothing left to do.
+    private func pressed(_ t: ListTable, _ e: NSEvent) -> Bool {
+        anchorRow = nil
+        cursorRow = nil
+        if e.modifierFlags.contains(.command) { return false }
+        let other = t === table ? pinTable : table
+        let row = t.row(at: t.convert(e.locationInWindow, from: nil))
+        if e.modifierFlags.contains(.shift), row >= 0, t.selectedRowIndexes.isEmpty,
+           let from = t === table ? selectedRows.first : selectedRows.last {
+            let to = row + offset(t)
+            select(IndexSet((min(from, to)...max(from, to)).filter { rows[$0].clip != nil }), show: to)
+            return true
+        }
+        other.deselectAll(nil)
+        return false
+    }
 
     private func updateCount() {
         let n = selected.count
@@ -293,20 +365,25 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     }
 
     // ---------- table ----------
-    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+    func numberOfRows(in t: NSTableView) -> Int { t === pinTable ? split : rows.count - split }
 
-    func tableView(_ t: NSTableView, heightOfRow row: Int) -> CGFloat { rows[row].clip == nil ? 28 : 54 }
+    func tableView(_ t: NSTableView, heightOfRow row: Int) -> CGFloat { rows[row + offset(t)].clip == nil ? 28 : 54 }
 
-    func tableView(_ t: NSTableView, shouldSelectRow row: Int) -> Bool { rows[row].clip != nil }
+    func tableView(_ t: NSTableView, shouldSelectRow row: Int) -> Bool { rows[row + offset(t)].clip != nil }
 
     func tableView(_ t: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { CardRow() }
 
     func tableView(_ t: NSTableView, viewFor col: NSTableColumn?, row: Int) -> NSView? {
-        switch rows[row] {
-        case .day(let d): return DayCell(d)
+        switch rows[row + offset(t)] {
+        case .pins: return TitleCell(L.t("Закріплені", "Pinned"))
+        case .day(let d): return TitleCell(TitleCell.day(d))
         case .clip(let c):
             let cell = ClipCell(c, image: c.kind == .image ? store.imageURL(c) : nil)
             cell.onEdit = { [weak self] in self?.edit(c) }
+            cell.onPin = { [weak self] in
+                self?.pinClick = Date()
+                self?.togglePin([c])
+            }
             return cell
         }
     }
@@ -316,19 +393,28 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         updatePreview()
     }
 
+    private func hover(_ t: ListTable, _ row: Int) {
+        if row >= 0 { setHover(row + offset(t)) }
+        else if hoverRow >= 0, place(hoverRow).table === t { setHover(-1) }   // the mouse left this table, not just entered the other
+    }
+
     private func setHover(_ row: Int) {
         guard row != hoverRow else { return }
         for (r, on) in [(hoverRow, false), (row, true)] where rows.indices.contains(r) && rows[r].clip != nil {
-            (table.rowView(atRow: r, makeIfNecessary: false) as? CardRow)?.hovered = on
+            let p = place(r)
+            (p.table.rowView(atRow: p.row, makeIfNecessary: false) as? CardRow)?.hovered = on
+            (p.table.view(atColumn: 0, row: p.row, makeIfNecessary: false) as? ClipCell)?.hovered = on
         }
         hoverRow = row
         updatePreview()
     }
 
     private func updatePreview() {
-        let row = hoverRow >= 0 ? hoverRow : (table.selectedRowIndexes.count == 1 ? table.selectedRow : -1)
+        let sel = selectedRows
+        let row = hoverRow >= 0 ? hoverRow : (sel.count == 1 ? sel.first! : -1)
         guard isVisible, rows.indices.contains(row), let c = rows[row].clip, c.kind == .image else { return preview.hide() }
-        let r = convertToScreen(table.convert(table.rect(ofRow: row), to: nil))
+        let p = place(row)
+        let r = convertToScreen(p.table.convert(p.table.rect(ofRow: p.row), to: nil))
         preview.show(store.imageURL(c), caption: ClipCell.details(c), beside: self, level: r.midY)
     }
 
@@ -341,11 +427,18 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     }
 
     private func deleteSelected() {
-        guard let first = table.selectedRowIndexes.first, !selected.isEmpty else { return }
+        guard let first = selectedRows.first, !selected.isEmpty else { return }
         store.remove(Set(selected.map(\.id)))
         reload()
         let clips = rows.indices.filter { rows[$0].clip != nil }
         if let next = clips.first(where: { $0 >= first }) ?? clips.last { select(next) }
+    }
+
+    /// Pins the entries, or unpins them if all are pinned already.
+    private func togglePin(_ clips: [Clip]) {
+        guard let first = clips.first else { return }
+        store.setPinned(clips.map(\.id), !clips.allSatisfy { $0.pinnedAt != nil })
+        reload(select: first.id)
     }
 
     private func edit(_ c: Clip) {
@@ -357,18 +450,17 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     private func move(_ delta: Int, extend: Bool = false) {
         let clips = rows.indices.filter { rows[$0].clip != nil }
         guard !clips.isEmpty else { return }
-        let sel = table.selectedRowIndexes
-        let from = extend ? (table.cursorRow ?? sel.last) : (delta < 0 ? sel.first : sel.last)
+        let sel = selectedRows
+        let from = extend ? (cursorRow ?? sel.last) : (delta < 0 ? sel.first : sel.last)
         let i = from.flatMap { clips.firstIndex(of: $0) } ?? clips.count - 1
         let to = clips[max(0, min(clips.count - 1, i + delta))]
-        if extend, let anchor = table.anchorRow ?? sel.first {
-            table.selectRowIndexes(IndexSet(clips.filter { (min(anchor, to)...max(anchor, to)).contains($0) }), byExtendingSelection: false)
-            table.anchorRow = anchor
-            table.cursorRow = to
-            table.scrollRowToVisible(to)
+        if extend, let anchor = anchorRow ?? sel.first {
+            select(IndexSet(clips.filter { (min(anchor, to)...max(anchor, to)).contains($0) }), show: to)
+            anchorRow = anchor
+            cursorRow = to
         } else {
-            table.anchorRow = nil
-            table.cursorRow = nil
+            anchorRow = nil
+            cursorRow = nil
             select(to)
         }
     }
@@ -381,7 +473,11 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
 
     @objc private func tabClicked() { setTab(tabs.selectedSegment) }
     @objc private func toggleSort() { newestFirst.toggle(); reload() }
-    @objc private func doubleClicked() { if table.clickedRow >= 0, rows[table.clickedRow].clip != nil { copySelected() } }
+    @objc private func doubleClicked(_ t: NSTableView) {
+        // a fast second click on the pin button lands on whatever row has moved under it
+        guard Date().timeIntervalSince(pinClick) > NSEvent.doubleClickInterval else { return }
+        if t.clickedRow >= 0, rows[t.clickedRow + offset(t)].clip != nil { copySelected() }
+    }
 
     @objc private func showMenu() {
         actions?.popupMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: gear.bounds.height + 4), in: gear)
@@ -430,6 +526,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
             case ("c", .command): copySelected()
             case ("c", [.command, .shift]): copySelected(plain: true)
             case ("e", .command): if let c = selected.first { edit(c) }
+            case ("p", .command): togglePin(selected)
             case ("f", .command): makeFirstResponder(search)
             default: return false
             }
@@ -440,9 +537,11 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     // ---------- context menu ----------
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let row = table.clickedRow
+        let t = menu === pinTable.menu ? pinTable : table
+        guard t.clickedRow >= 0 else { return }
+        let row = t.clickedRow + offset(t)
         guard rows.indices.contains(row), rows[row].clip != nil else { return }
-        if !table.selectedRowIndexes.contains(row) { select(row) }
+        if !selectedRows.contains(row) { select(row) }
         let s = selected, n = s.count
         guard let c = s.first else { return }
         if n > 1 {
@@ -463,6 +562,8 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
                 menu.add(L.t("Показати у Finder", "Show in Finder"), "folder") { [weak self] in self?.hide(); NSWorkspace.shared.activateFileViewerSelecting(urls) }
             }
         }
+        let unpin = s.allSatisfy { $0.pinnedAt != nil }
+        menu.add((unpin ? L.t("Відкріпити", "Unpin") : L.t("Закріпити", "Pin")) + (n > 1 ? " (\(n))" : ""), unpin ? "pin.slash" : "pin", key: "p") { [weak self] in self?.togglePin(s) }
         menu.addItem(.separator())
         menu.add(n > 1 ? L.t("Видалити (\(n))", "Delete (\(n))") : L.t("Видалити", "Delete"), "trash", key: "\u{8}") { [weak self] in self?.deleteSelected() }
     }
@@ -473,7 +574,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
 /// The search field keeps the keyboard focus; the list only takes clicks.
 final class ListTable: NSTableView {
     var onHover: (Int) -> Void = { _ in }
-    var anchorRow: Int?, cursorRow: Int?
+    var onPress: (NSEvent) -> Bool = { _ in false }
 
     override var acceptsFirstResponder: Bool { false }
 
@@ -487,9 +588,7 @@ final class ListTable: NSTableView {
     override func mouseExited(with e: NSEvent) { onHover(-1) }
 
     override func mouseDown(with e: NSEvent) {
-        anchorRow = nil
-        cursorRow = nil
-        super.mouseDown(with: e)
+        if !onPress(e) { super.mouseDown(with: e) }
     }
 }
 
@@ -512,12 +611,13 @@ final class CardRow: NSTableRowView {
     }
 }
 
-final class DayCell: NSView {
+/// Title above the pinned entries or above a day.
+final class TitleCell: NSView {
     private let label = NSTextField(labelWithString: "")
 
-    init(_ day: Date) {
+    init(_ title: String) {
         super.init(frame: .zero)
-        label.stringValue = Self.title(day)
+        label.stringValue = title
         label.font = .systemFont(ofSize: 11, weight: .semibold)
         label.textColor = Look.secondary
         addSubview(label)
@@ -525,7 +625,7 @@ final class DayCell: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    static func title(_ d: Date) -> String {
+    static func day(_ d: Date) -> String {
         let cal = Calendar.current
         if cal.isDateInToday(d) { return L.t("Сьогодні", "Today") }
         if cal.isDateInYesterday(d) { return L.t("Вчора", "Yesterday") }
@@ -548,8 +648,20 @@ final class DayCell: NSView {
     }
 }
 
+final class LineView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        Look.line.setFill()
+        bounds.fill()
+    }
+}
+
 final class ClipCell: NSView {
     var onEdit: () -> Void = {}
+    var onPin: () -> Void = {}
+    /// The pin button is always there on pinned entries, on others under the mouse.
+    var hovered = false { didSet { pin.isHidden = !hovered && !pinned; needsLayout = true } }
+    private let pinned: Bool
+    private let pin: PinView
     private let tile: TileView
     private let main = NSTextField(labelWithString: "")
     private let meta = NSTextField(labelWithString: "")
@@ -558,7 +670,11 @@ final class ClipCell: NSView {
 
     init(_ c: Clip, image: URL?) {
         tile = TileView(c, image: image)
+        pinned = c.pinnedAt != nil
+        pin = PinView(pinned: pinned)
         super.init(frame: .zero)
+        pin.isHidden = !pinned
+        pin.onClick = { [weak self] in self?.onPin() }
         tile.onClick = { [weak self] in self?.onEdit() }
         main.stringValue = c.oneLine
         main.font = .systemFont(ofSize: 13, weight: c.used ? .bold : .regular)
@@ -568,6 +684,8 @@ final class ClipCell: NSView {
         time.stringValue = Self.format(c.time, "HH:mm")
         time.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
         ago.stringValue = Self.ago(c.time)
+        // pinned entries have no day title above them, so older ones show the day under the time
+        if pinned, ago.stringValue.isEmpty { ago.stringValue = Self.shortDay(c.time) }
         ago.font = .systemFont(ofSize: 11)
         ago.textColor = Look.secondary
         for l in [main, meta] {
@@ -575,7 +693,7 @@ final class ClipCell: NSView {
             l.cell?.truncatesLastVisibleLine = true
         }
         for l in [time, ago] { l.alignment = .right }
-        for v in [tile, main, meta, time, ago] { addSubview(v) }
+        for v in [tile, main, meta, time, ago, pin] { addSubview(v) }
         if c.kind != .image {
             let t = c.text.trimmingCharacters(in: .whitespacesAndNewlines)
             toolTip = (t.count > 200 ? t.prefix(200) + "…" : t) + "\n\n" + Self.details(c)
@@ -600,6 +718,13 @@ final class ClipCell: NSView {
         return s < 60 ? L.t("щойно", "just now") : L.t("\(Int(s / 60)) хв тому", "\(Int(s / 60)) min ago")
     }
 
+    static func shortDay(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return "" }
+        if cal.isDateInYesterday(d) { return L.t("вчора", "yesterday") }
+        return format(d, cal.isDate(d, equalTo: Date(), toGranularity: .year) ? "d MMM" : "dd.MM.yyyy")
+    }
+
     /// Time · app · link, for tooltips and the image preview.
     static func details(_ c: Clip) -> String {
         [format(c.time, "dd.MM.yyyy HH:mm"), c.app, String((c.url.isEmpty ? c.title ?? "" : c.url).prefix(120))].filter { !$0.isEmpty }.joined(separator: "  ·  ")
@@ -609,10 +734,12 @@ final class ClipCell: NSView {
         super.layout()
         let h = bounds.height, right: CGFloat = 84
         tile.frame = NSRect(x: 16, y: (h - 38) / 2, width: 38, height: 38)
-        let x: CGFloat = 64, w = max(20, bounds.width - x - right - 26)
+        let tx = bounds.width - right - 18
+        // the button goes left of the longest time text, so it doesn't jump between rows
+        pin.frame = NSRect(x: tx - 14, y: (h - 24) / 2, width: 24, height: 24)
+        let x: CGFloat = 64, w = max(20, (pin.isHidden ? tx - 8 : pin.frame.minX - 4) - x)
         main.frame = NSRect(x: x, y: h / 2, width: w, height: 18)
         meta.frame = NSRect(x: x, y: h / 2 - 17, width: w, height: 16)
-        let tx = bounds.width - right - 18
         time.frame = NSRect(x: tx, y: ago.stringValue.isEmpty ? (h - 18) / 2 : h / 2, width: right, height: 18)
         ago.frame = NSRect(x: tx, y: h / 2 - 17, width: right, height: 16)
     }
@@ -684,6 +811,50 @@ final class TileView: NSView {
         }
         Look.line.setStroke()
         p.stroke()
+    }
+}
+
+/// Pins or unpins the entry.
+final class PinView: NSView {
+    var onClick: () -> Void = {}
+    private let pinned: Bool
+    private var hovered = false { didSet { needsDisplay = true } }
+
+    init(pinned: Bool) {
+        self.pinned = pinned
+        super.init(frame: .zero)
+        toolTip = pinned ? L.t("Відкріпити  (⌘P)", "Unpin  (⌘P)") : L.t("Закріпити вгорі  (⌘P)", "Pin to the top  (⌘P)")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(pinned ? L.t("Відкріпити", "Unpin") : L.t("Закріпити", "Pin"))
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func accessibilityPerformPress() -> Bool { onClick(); return true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with e: NSEvent) { hovered = true }
+    override func mouseExited(with e: NSEvent) { hovered = false }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    override func mouseDown(with e: NSEvent) { if e.clickCount == 1 { onClick() } }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if hovered {
+            NSColor.labelColor.withAlphaComponent(0.12).setFill()
+            NSBezierPath(ovalIn: bounds).fill()
+        }
+        let cfg = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(.init(paletteColors: [pinned || hovered ? .labelColor : Look.secondary]))
+        let symbol = pinned ? (hovered ? "pin.slash" : "pin.fill") : "pin"
+        if let img = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(cfg) {
+            img.draw(in: NSRect(x: bounds.midX - img.size.width / 2, y: bounds.midY - img.size.height / 2, width: img.size.width, height: img.size.height))
+        }
     }
 }
 

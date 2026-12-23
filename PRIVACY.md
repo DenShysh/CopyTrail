@@ -20,7 +20,7 @@ Where: in the Microsoft Store version, in the app's own storage folder that Wind
 
 **Your control**
 
-- Delete single entries with Del, or the whole history from the tray menu ("Clear history…").
+- Delete single entries with Del, or the whole history from the tray menu ("Clear history…"). Pinned entries stay when you clear the history: unpin them first or delete them with Del.
 - Uninstalling the Microsoft Store version removes its history and settings.
 - The text editor in CopyTrail runs no scripts and loads nothing from the internet.
 
@@ -50,7 +50,7 @@ CopyTrail — менеджер історії буфера обміну. Щоб 
 
 **Усе під вашим контролем**
 
-- Окремі записи видаляються клавішею Del, уся історія — з меню трею («Очистити історію…»).
+- Окремі записи видаляються клавішею Del, уся історія — з меню трею («Очистити історію…»). Закріплені записи під час очищення залишаються: спершу відкріпи їх або видали клавішею Del.
 - Після видалення версії з Microsoft Store її історія та налаштування зникають.
 - Текстовий редактор у CopyTrail не виконує скриптів і нічого не завантажує з інтернету.
 

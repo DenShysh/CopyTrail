@@ -147,6 +147,28 @@ enum SelfTest {
         check(store.history.count == Store.maxItems && store.history.first?.text == "n5", "keeps the last \(Store.maxItems)")
         store.clear()
 
+        // ---------- pinned entries ----------
+        store.add(Clip(kind: .text, text: "address"))
+        store.add(Clip(kind: .image, width: 640, height: 400, hash: "pin"), imageData: pic)
+        store.setPinned(store.history.map(\.id), true)
+        for i in 0..<(Store.maxItems + 5) { store.add(Clip(kind: .text, text: "n\(i)")) }
+        check(store.history.count == Store.maxItems + 2 && store.history.first?.text == "address" && store.history[2].text == "n5", "the limit leaves pinned entries alone")
+        store.add(Clip(kind: .text, text: "address"))
+        store.markUsed([store.history.first { $0.kind == .image }!.id])
+        store.clear()
+        check(store.history.map(\.text) == ["address", ""] && store.history.allSatisfy { $0.pinnedAt != nil }, "copying keeps the pin, clearing keeps pinned entries")
+        check(FileManager.default.fileExists(atPath: store.imageURL(store.history[1]).path), "a pinned picture keeps its file")
+        store.flush()
+        check(Store(dir: dir).history.map(\.pinnedAt) == store.history.map(\.pinnedAt), "pins survive a restart")
+        let order = Row.build(store.history + [Clip(kind: .text, text: "new")], tab: .all, query: "", newestFirst: true)
+        check(order.compactMap(\.clip?.text) == ["address", "", "new"], "pinned entries come first, in the order of pinning")
+        store.setPinned(store.history.map(\.id), false)
+        store.clear()
+        check(store.history.isEmpty, "unpinned entries are cleared")
+
+        check(ClipCell.shortDay(Date()) == "" && ClipCell.shortDay(Date(timeIntervalSinceNow: -86400)) == "вчора"
+              && ClipCell.shortDay(Date(timeIntervalSince1970: 1_600_000_000)).hasSuffix(".09.2020"), "older pinned entries show their day")
+
         // ---------- window titles ----------
         check(!WindowTitles.enabled && WindowTitles.current(of: getpid()) == nil, "window titles are off by default")
         let titled = Clip(kind: .text, text: "x", app: "Notes", title: "Shopping list")
@@ -213,7 +235,7 @@ enum SelfTest {
 
         // ---------- window ----------
         @MainActor func fill() {
-            store.clear()
+            store.remove(Set(store.history.map(\.id)))
             let now = Date()
             func add(_ min: Double, _ c: Clip, _ d: Data? = nil) { var c = c; c.time = now.addingTimeInterval(-min * 60); store.add(c, imageData: d) }
             add(60 * 74, Clip(kind: .text, text: "Замовлення №2041: доставка у четвер", app: "Mail"))
@@ -282,6 +304,41 @@ enum SelfTest {
             }
             p.hide()
         }
+
+        // pinned part of the window
+        for (theme, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            app.appearance = NSAppearance(named: name)
+            fill()
+            for i in 0..<20 { store.add(Clip(kind: .text, text: "Рядок \(i)", app: "Notes")) }
+            let p = Popup(store: store, clipboard: clip, actions: actions)
+            let f = NSScreen.main!.visibleFrame
+            p.show(at: NSPoint(x: f.midX, y: f.midY))
+            func tables(_ v: NSView) -> [ListTable] { (v as? ListTable).map { [$0] } ?? v.subviews.flatMap(tables) }
+            let lists = tables(p.contentView!)   // pinned, the rest
+            _ = p.handleKey(key(kVK_ANSI_P, .command, "p"))
+            check(p.rows[1].clip?.text == "Рядок 19" && lists[0].numberOfRows == 2 && lists[0].selectedRow == 1, "⌘P pins the selected entry and keeps it selected")
+            let picture = store.history.first { $0.kind == .image }!, link = store.history.first { $0.isLink }!
+            store.setPinned([picture.id, link.id], true)
+            p.refresh()
+            pump()
+            let shown = lists[0].enclosingScrollView!.frame.height
+            check(shown == 28 + 3 * 54, "pinned entries are all in view (\(shown))")
+            check(lists[1].visibleRect.maxY >= lists[1].bounds.maxY - 1, "the rest is scrolled to the newest entry")
+            _ = p.handleKey(key(kVK_Home))
+            check(lists[0].selectedRow == 1 && lists[1].selectedRow == -1, "Home goes to the first pinned entry")
+            for _ in 0..<3 { _ = p.handleKey(key(kVK_DownArrow, .shift)) }
+            check(lists[0].selectedRowIndexes.count == 3 && lists[1].selectedRowIndexes == [1], "⇧↓ selects from the pinned part into the rest")
+            shot(p, out.appendingPathComponent("popup-pinned-\(theme).png"))
+            _ = p.handleKey(key(kVK_Home))
+            _ = p.handleKey(key(kVK_ANSI_P, .command, "p"))
+            check(store.history.filter { $0.pinnedAt != nil }.count == 2 && store.history.last?.text == "Рядок 19", "⌘P unpins, the entry goes back to its place")
+            store.setPinned(store.history.suffix(12).map(\.id), true)
+            p.refresh()
+            pump()
+            check(lists[1].enclosingScrollView!.frame.height > lists[0].enclosingScrollView!.frame.height, "many pinned entries leave room for the rest")
+            p.hide()
+        }
+        fill()
 
         L.load("uk")
         app.appearance = NSAppearance(named: .aqua)
