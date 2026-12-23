@@ -1,0 +1,41 @@
+# Builds and tests the macOS app on pull requests and on main. Publishes nothing:
+# the .dmg and the screenshots are kept as artifacts of the run. Releases are made by release.yml.
+
+name: macOS
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'claude/**']
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: mac/test.sh
+      - name: Build
+        run: mac/build.sh
+      - name: Start the built app
+        run: |
+          file mac/build/CopyTrail.app/Contents/MacOS/CopyTrail
+          open mac/build/CopyTrail.app
+          sleep 5
+          pgrep -x CopyTrail
+          echo "from CI" | pbcopy
+          sleep 2
+          osascript -e 'quit app "CopyTrail"' || pkill -x CopyTrail
+          sleep 1
+          plutil -p "$HOME/Library/Application Support/CopyTrail/history.plist"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CopyTrail-Mac
+          path: |
+            mac/build/CopyTrail-Mac.dmg
+            mac/build-test/*.png
+          if-no-files-found: warn
