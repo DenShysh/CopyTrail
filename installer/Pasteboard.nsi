@@ -5,7 +5,7 @@ Unicode true
 ; PasteL so an update replaces the existing install and keeps its history.
 !define TITLE    "CopyTrail"
 !define APP      "PasteL"
-!define VERSION  "1.4.133"
+!define VERSION  "1.4.233"
 !define EXE      "PasteL.exe"
 !define UNINST   "Software\Microsoft\Windows\CurrentVersion\Uninstall\PasteL"
 !define OLDUNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pasteboard"

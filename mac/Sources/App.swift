@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, PopupDelegate {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.target = self
         status.button?.action = #selector(statusClicked)
-        status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        status.button?.sendAction(on: [.leftMouseDown, .rightMouseUp])
 
         hotkey = defaults.string(forKey: "Hotkey").flatMap(HotKey.init) ?? .standard
         HotKeyCenter.shared.onPress = { [weak self] in self?.togglePopup() }
@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, PopupDelegate {
             status.menu = popupMenu()
             status.button?.performClick(nil)
             status.menu = nil
-        } else {
+        } else if Date().timeIntervalSince(popup.hiddenAt) > 0.3 {
             togglePopup()
         }
     }

@@ -1,12 +1,10 @@
-# Builds and tests the macOS app on pull requests and on main. Publishes nothing:
-# the .dmg and the screenshots are kept as artifacts of the run. Releases are made by release.yml.
+# Builds and tests the macOS app. Called by release.yml for pull requests and tags; publishes nothing itself:
+# the .dmg and the screenshots are kept as an artifact of the run.
 
 name: macOS
 
 on:
-  pull_request:
-  push:
-    branches: [main, 'claude/**']
+  workflow_call:
 
 permissions:
   contents: read

@@ -62,7 +62,8 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
     private(set) var rows: [Row] = []
     private var tab = Tab.all
     private var hoverRow = -1
-    private var keepOpen = false
+    /// When it was last closed: a click on the menu bar icon closes it first and must not reopen it.
+    private(set) var hiddenAt = Date.distantPast
 
     private let search = NSSearchField()
     private let table = ListTable()
@@ -223,11 +224,10 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         preview.hide()
         saveFrame(usingName: "Popup")
         orderOut(nil)
+        hiddenAt = Date()
     }
 
-    func windowDidResignKey(_ n: Notification) {
-        if !keepOpen { hide() }
-    }
+    func windowDidResignKey(_ n: Notification) { hide() }
 
     func windowDidResize(_ n: Notification) { anchor() }
 
