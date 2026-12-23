@@ -85,28 +85,42 @@ namespace Pasteboard
         /// <summary>The name users see.</summary>
         public const string DisplayName = "CopyTrail";
 
-        /// <summary>Technical name (data folder, autostart entry). The app was called PasteL up to 1.4.122;
-        /// this stays PasteL so existing installs keep their history and settings.</summary>
-        public const string AppName = "PasteL";
-        const string OldName = "Pasteboard";
+        /// <summary>Technical name: data folder and autostart entry.</summary>
+        public const string AppName = "CopyTrail";
 
-        /// <summary>Before 1.3.2 the app was called Pasteboard: move its data folder
-        /// (%LOCALAPPDATA%\Pasteboard) to %LOCALAPPDATA%\PasteL once, so history and settings stay.</summary>
-        public static void MigrateFromOldName()
+        /// <summary>Earlier names, newest first: PasteL up to 1.4.133, Pasteboard before 1.3.2.</summary>
+        public static readonly string[] OldNames = { "PasteL", "Pasteboard" };
+
+        /// <summary>%LOCALAPPDATA%\CopyTrail. The folder of an earlier version is renamed to it once, so history and
+        /// settings stay; if that fails, the old folder is used as it is, so the history never looks lost.</summary>
+        static string DataFolder()
         {
-            try
+            string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return FindDataFolder(la);
+        }
+
+        static string FindDataFolder(string root)
+        {
+            string dir = Path.Combine(root, AppName);
+            if (Directory.Exists(dir))
             {
-                string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                string oldDir = Path.Combine(la, OldName), newDir = Path.Combine(la, AppName);
-                if (Directory.Exists(oldDir) && !Directory.Exists(newDir)) Directory.Move(oldDir, newDir);
+                if (Directory.EnumerateFileSystemEntries(dir).Any()) return dir;
+                try { Directory.Delete(dir); } catch { return dir; }
             }
-            catch { }
+            foreach (var name in OldNames)
+            {
+                string old = Path.Combine(root, name);
+                if (!Directory.Exists(old)) continue;
+                try { Directory.Move(old, dir); return dir; }
+                catch { return old; }
+            }
+            return dir;
         }
 
         public Store()
         {
             // Store build: the package's own folder (removed with the app, and visible to "Open data folder").
-            Dir = Packaged.LocalFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName);
+            Dir = Packaged.LocalFolder ?? DataFolder();
             Directory.CreateDirectory(Dir);
             Directory.CreateDirectory(ImgDir);
         }

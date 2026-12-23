@@ -14,7 +14,7 @@ enum Main {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, PopupDelegate {
-    private static let aboutURL = URL(string: "https://bazhanka.app/about/pastel")!
+    private static let aboutURL = URL(string: "https://bazhanka.app/about/copytrail")!
 
     private let defaults = UserDefaults.standard
     private lazy var store = Store(dir: Store.defaultDir)

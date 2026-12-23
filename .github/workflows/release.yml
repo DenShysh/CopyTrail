@@ -60,9 +60,11 @@ jobs:
       - name: Build app
         run: dotnet build -c Release Pasteboard.csproj
 
-      - name: Check copying several items together
+      - name: Check copying several items together and the move from PasteL
         shell: powershell
-        run: ./tests/combined-copy.ps1
+        run: |
+          ./tests/combined-copy.ps1
+          ./tests/rename.ps1
 
       - name: Build installer
         run: |
@@ -81,7 +83,7 @@ jobs:
         run: |
           V="${{ steps.ver.outputs.version }}"
           mkdir dist
-          cp bin/Release/net48/PasteL.exe dist/CopyTrail-Portable.exe
+          cp bin/Release/net48/CopyTrail.exe dist/CopyTrail-Portable.exe
           cp "installer/CopyTrail-Setup-$V.exe" "dist/CopyTrail-Setup-$V.exe"
           cp "installer/CopyTrail-Setup-$V.exe" dist/CopyTrail-Setup.exe
           cp mac-artifact/build/CopyTrail-Mac.dmg dist/CopyTrail-Mac.dmg

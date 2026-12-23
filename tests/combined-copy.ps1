@@ -1,7 +1,7 @@
 # Checks what "copy together" puts on the clipboard, using the built exe (Windows PowerShell). The clipboard itself is not touched.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$asm = [Reflection.Assembly]::LoadFile((Resolve-Path "$PSScriptRoot/../bin/Release/net48/PasteL.exe").Path)
+$asm = [Reflection.Assembly]::LoadFile((Resolve-Path "$PSScriptRoot/../bin/Release/net48/CopyTrail.exe").Path)
 $clipType = $asm.GetType('Pasteboard.Clip')
 $kind = $asm.GetType('Pasteboard.ClipKind')
 $combine = $asm.GetType('Pasteboard.PasteboardApp').GetMethod('CombineClips', [Reflection.BindingFlags]'Static,NonPublic')

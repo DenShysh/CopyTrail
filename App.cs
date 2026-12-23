@@ -34,7 +34,6 @@ namespace Pasteboard
                     Native.PostMessage(Native.HWND_BROADCAST, ShowMeMessage, IntPtr.Zero, IntPtr.Zero);
                     return;
                 }
-                Store.MigrateFromOldName();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new PasteboardApp());
@@ -44,7 +43,7 @@ namespace Pasteboard
 
     class PasteboardApp : ApplicationContext
     {
-        const string AboutUrl = "https://bazhanka.app/about/pastel";
+        const string AboutUrl = "https://bazhanka.app/about/copytrail";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public readonly Store Store = new Store();
@@ -61,7 +60,7 @@ namespace Pasteboard
         System.Windows.Forms.Timer updateTimer;
 
         /// <summary>
-        /// Drop "PasteL.update.exe" (or the pre-rename "Pasteboard.update.exe") next to the exe: the app swaps itself and restarts,
+        /// Drop "CopyTrail.update.exe" (the names from before the renames work too) next to the exe: the app swaps itself and restarts,
         /// so updates don't need a manual exit.
         /// </summary>
         void CheckForUpdate()
@@ -70,8 +69,9 @@ namespace Pasteboard
             {
                 string exe = Application.ExecutablePath;
                 string dir = Path.GetDirectoryName(exe);
-                string upd = Path.Combine(dir, "PasteL.update.exe");
-                if (!File.Exists(upd)) upd = Path.Combine(dir, "Pasteboard.update.exe");
+                string upd = Path.Combine(dir, Store.AppName + ".update.exe");
+                foreach (var name in Store.OldNames)
+                    if (!File.Exists(upd)) upd = Path.Combine(dir, name + ".update.exe");
                 var fi = new FileInfo(upd);
                 if (!fi.Exists || fi.Length < 10000 || (DateTime.Now - fi.LastWriteTime).TotalSeconds < 3) return;
                 updateTimer.Stop();
@@ -271,17 +271,21 @@ namespace Pasteboard
         }
 
         // ---------- autostart ----------
-        /// <summary>Pre-rename autostart entry "Pasteboard" becomes "PasteL" (same command).</summary>
+        /// <summary>Autostart entries from before the renames become "CopyTrail". The command stays,
+        /// unless its exe is gone (replaced by this one).</summary>
         static void MigrateAutostart()
         {
             try
             {
                 using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
                 {
-                    if (k?.GetValue("Pasteboard") is string old)
+                    if (k == null) return;
+                    foreach (var name in Store.OldNames)
                     {
-                        if (k.GetValue(Store.AppName) == null) k.SetValue(Store.AppName, old);
-                        k.DeleteValue("Pasteboard", false);
+                        if (!(k.GetValue(name) is string old)) continue;
+                        if (k.GetValue(Store.AppName) == null)
+                            k.SetValue(Store.AppName, File.Exists(old.Trim('"')) ? old : "\"" + Application.ExecutablePath + "\"");
+                        k.DeleteValue(name, false);
                     }
                 }
             }
