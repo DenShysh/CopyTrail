@@ -149,6 +149,7 @@ final class HotKeyWindow: NSPanel, NSWindowDelegate {
             buttons.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
         ])
         show(current)
+        setContentSize(stack.fittingSize)
         center()
     }
 

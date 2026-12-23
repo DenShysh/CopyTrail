@@ -6,11 +6,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' ../Pasteboard.csproj)
-OUT=build
+DEST=build
+# Assembled in a temporary folder: macOS can add attributes to files in Documents, and codesign refuses them.
+OUT=$(mktemp -d)
+trap 'rm -rf "$OUT"' EXIT
 APP="$OUT/CopyTrail.app"
 MIN=13.0
-rm -rf "$OUT"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+rm -rf "$DEST"
+mkdir -p "$DEST" "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 for ARCH in arm64 x86_64; do
   swiftc -swift-version 5 -parse-as-library -Osize -whole-module-optimization \
@@ -45,6 +48,6 @@ for TRY in 1 2 3; do   # hdiutil sometimes reports "Resource busy" on CI machine
   [ "$TRY" = 3 ] && exit 1
   sleep 5
 done
-rm -r "$STAGE"
+cp -R "$APP" "$OUT/CopyTrail-Mac.dmg" "$DEST/"
 echo "CopyTrail $VERSION"
-ls -l "$OUT"
+ls -l "$DEST"
