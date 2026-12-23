@@ -1,6 +1,6 @@
 # Privacy Policy / Політика конфіденційності
 
-**CopyTrail**, last updated / оновлено: 2026-12-22
+**CopyTrail**, last updated / оновлено: 2026-12-23
 
 ## English
 
@@ -8,10 +8,10 @@ CopyTrail is a clipboard history manager. To do its job it keeps a copy of what 
 
 **What CopyTrail stores, on your computer only**
 
-- **Your clipboard history**: up to 500 recent entries (text with its formatting, images, and the paths of copied files and folders), with the time of copying and where it came from: the app name, the window title and, when the source app provides it, the address of the web page.
+- **Your clipboard history**: up to 500 recent entries (text with its formatting, images, and the paths of copied files and folders), with the time of copying and where it came from: the app name, the window title and, when the source app provides it, the address of the web page. On a Mac the window title is recorded only if you turn on "Record window titles", which needs the Accessibility permission; CopyTrail uses that permission for nothing else.
 - **Settings** (language, window size and similar).
 
-Where: in the Microsoft Store version, in the app's own storage folder that Windows creates for it (the tray menu → "Open data folder" shows it); in the installer version, in `%LOCALAPPDATA%\PasteL`. The files are not encrypted, so anyone who can sign in to your Windows account can read them, the same as your other documents.
+Where: in the Microsoft Store version, in the app's own storage folder that Windows creates for it (the tray menu → "Open data folder" shows it); in the installer version, in `%LOCALAPPDATA%\CopyTrail`; on a Mac, in `~/Library/Application Support/CopyTrail`. The files are not encrypted, so anyone who can sign in to your account on the computer can read them, the same as your other documents.
 
 **What CopyTrail does not store**
 
@@ -38,10 +38,10 @@ CopyTrail — менеджер історії буфера обміну. Щоб 
 
 **Що CopyTrail зберігає, лише на вашому комп'ютері**
 
-- **Історію буфера обміну**: до 500 останніх записів (текст із форматуванням, зображення, шляхи до скопійованих файлів і папок), із часом копіювання та джерелом: назвою програми, заголовком вікна і, якщо програма-джерело його передає, адресою вебсторінки.
+- **Історію буфера обміну**: до 500 останніх записів (текст із форматуванням, зображення, шляхи до скопійованих файлів і папок), із часом копіювання та джерелом: назвою програми, заголовком вікна і, якщо програма-джерело його передає, адресою вебсторінки. На Mac заголовок вікна записується, лише якщо ви ввімкнете «Записувати заголовки вікон»; для цього потрібен дозвіл «Універсальний доступ», і ні для чого іншого CopyTrail його не використовує.
 - **Налаштування** (мова, розмір вікна тощо).
 
-Де: у версії з Microsoft Store — у власній папці застосунку, яку створює для нього Windows (її відкриває пункт меню трею «Відкрити теку з даними»); у версії з інсталятора — у `%LOCALAPPDATA%\PasteL`. Файли не зашифровані, тож їх може прочитати кожен, хто має доступ до вашого облікового запису Windows, як і інші ваші документи.
+Де: у версії з Microsoft Store — у власній папці застосунку, яку створює для нього Windows (її відкриває пункт меню трею «Відкрити теку з даними»); у версії з інсталятора — у `%LOCALAPPDATA%\CopyTrail`; на Mac — у `~/Library/Application Support/CopyTrail`. Файли не зашифровані, тож їх може прочитати кожен, хто має доступ до вашого облікового запису на комп'ютері, як і інші ваші документи.
 
 **Чого CopyTrail не зберігає**
 

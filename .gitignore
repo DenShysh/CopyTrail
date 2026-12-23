@@ -10,3 +10,8 @@ obj/
 .vscode/
 *.user
 *.suo
+
+# macOS build output
+mac/build/
+mac/build-test/
+.DS_Store

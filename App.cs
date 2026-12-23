@@ -34,7 +34,6 @@ namespace Pasteboard
                     Native.PostMessage(Native.HWND_BROADCAST, ShowMeMessage, IntPtr.Zero, IntPtr.Zero);
                     return;
                 }
-                Store.MigrateFromOldName();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new PasteboardApp());
@@ -44,7 +43,7 @@ namespace Pasteboard
 
     class PasteboardApp : ApplicationContext
     {
-        const string AboutUrl = "https://bazhanka.app/about/pastel";
+        const string AboutUrl = "https://bazhanka.app/about/copytrail";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public readonly Store Store = new Store();
@@ -61,7 +60,7 @@ namespace Pasteboard
         System.Windows.Forms.Timer updateTimer;
 
         /// <summary>
-        /// Drop "PasteL.update.exe" (or the pre-rename "Pasteboard.update.exe") next to the exe: the app swaps itself and restarts,
+        /// Drop "CopyTrail.update.exe" (the names from before the renames work too) next to the exe: the app swaps itself and restarts,
         /// so updates don't need a manual exit.
         /// </summary>
         void CheckForUpdate()
@@ -70,8 +69,9 @@ namespace Pasteboard
             {
                 string exe = Application.ExecutablePath;
                 string dir = Path.GetDirectoryName(exe);
-                string upd = Path.Combine(dir, "PasteL.update.exe");
-                if (!File.Exists(upd)) upd = Path.Combine(dir, "Pasteboard.update.exe");
+                string upd = Path.Combine(dir, Store.AppName + ".update.exe");
+                foreach (var name in Store.OldNames)
+                    if (!File.Exists(upd)) upd = Path.Combine(dir, name + ".update.exe");
                 var fi = new FileInfo(upd);
                 if (!fi.Exists || fi.Length < 10000 || (DateTime.Now - fi.LastWriteTime).TotalSeconds < 3) return;
                 updateTimer.Stop();
@@ -138,7 +138,10 @@ namespace Pasteboard
                     Store.ClearHistory();
             }, Theme.Danger));
             settings.DropDownItems.Add(new ToolStripSeparator());
-            settings.DropDownItems.Add(Theme.Item(L.T("Про програму", "About"), Theme.GInfo, (s, e) => OpenAbout()));
+            var about = Theme.Item(L.T("Про програму", "About"), Theme.GInfo, (s, e) => OpenAbout());
+            about.ShortcutKeyDisplayString = typeof(PasteboardApp).Assembly.GetName().Version.ToString(3); // shown on the right of the row
+            about.ShowShortcutKeys = true;
+            settings.DropDownItems.Add(about);
             menu.Items.Add(settings);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Theme.Item(L.T("Вихід", "Exit"), Theme.GClose, (s, e) => ExitThread()));
@@ -271,17 +274,21 @@ namespace Pasteboard
         }
 
         // ---------- autostart ----------
-        /// <summary>Pre-rename autostart entry "Pasteboard" becomes "PasteL" (same command).</summary>
+        /// <summary>Autostart entries from before the renames become "CopyTrail". The command stays,
+        /// unless its exe is gone (replaced by this one).</summary>
         static void MigrateAutostart()
         {
             try
             {
                 using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
                 {
-                    if (k?.GetValue("Pasteboard") is string old)
+                    if (k == null) return;
+                    foreach (var name in Store.OldNames)
                     {
-                        if (k.GetValue(Store.AppName) == null) k.SetValue(Store.AppName, old);
-                        k.DeleteValue("Pasteboard", false);
+                        if (!(k.GetValue(name) is string old)) continue;
+                        if (k.GetValue(Store.AppName) == null)
+                            k.SetValue(Store.AppName, File.Exists(old.Trim('"')) ? old : "\"" + Application.ExecutablePath + "\"");
+                        k.DeleteValue(name, false);
                     }
                 }
             }
@@ -515,28 +522,33 @@ namespace Pasteboard
             try
             {
                 clips = clips.OrderBy(c => c.Time).ToList();
-                var text = new System.Text.StringBuilder();
-                var html = new System.Text.StringBuilder();
-                foreach (var c in clips)
+                if (!plainText && clips.All(c => c.Kind == ClipKind.Files)) // only files: they stay files
                 {
-                    if (c.Kind == ClipKind.Image)
-                    {
-                        string p = Path.Combine(Store.ImgDir, c.ImageFile);
-                        if (!File.Exists(p)) continue;
-                        html.Append("<p><img src=\"data:image/png;base64,").Append(Convert.ToBase64String(File.ReadAllBytes(p))).Append("\"></p>");
-                        continue;
-                    }
-                    if (text.Length > 0) text.Append("\r\n\r\n");
-                    text.Append(c.Text);
-                    if (c.Kind == ClipKind.Text && !string.IsNullOrEmpty(c.Html))
-                        html.Append("<div>").Append(EditorForm.Fragment(c.Html)).Append("</div>");
-                    else
-                        html.Append("<p>").Append(System.Net.WebUtility.HtmlEncode(c.Text).Replace("\r\n", "<br>").Replace("\n", "<br>")).Append("</p>");
+                    if (!CopyToClipboard(new Clip { Kind = ClipKind.Files, Text = string.Join("\r\n", clips.Select(c => c.Text)) })) return false;
+                    foreach (var c in clips) if (Store.History.Contains(c)) Store.MoveToEnd(c);
+                    return true;
                 }
+                CombineClips(clips, Store.ImgDir, plainText, out string text, out string html, out List<byte[]> pictures);
                 var d = new DataObject();
-                if (text.Length > 0) d.SetText(text.ToString(), TextDataFormat.UnicodeText);
+                if (text.Length > 0) d.SetText(text, TextDataFormat.UnicodeText);
                 if (!plainText || text.Length == 0)
-                    d.SetData(HtmlFormat, new MemoryStream(BuildCfHtml(html.ToString())));
+                    d.SetData(HtmlFormat, new MemoryStream(BuildCfHtml(html)));
+                // Many apps ignore pictures inside HTML, so a single one also goes in as an ordinary picture (as on the Mac)
+                if (!plainText && pictures.Count == 1)
+                {
+                    try
+                    {
+                        using (var ms = new MemoryStream(pictures[0]))
+                        using (var img = Image.FromStream(ms))
+                        {
+                            var png = new MemoryStream();
+                            img.Save(png, ImageFormat.Png);
+                            d.SetData("PNG", false, png);
+                            d.SetImage(new Bitmap(img));
+                        }
+                    }
+                    catch { } // a format GDI+ can't read (WebP): the HTML still has it
+                }
                 Clipboard.SetDataObject(d, true, 10, 50);
                 foreach (var c in clips) if (Store.History.Contains(c)) Store.MoveToEnd(c);
                 return true;
@@ -546,6 +558,78 @@ namespace Pasteboard
                 tray.ShowBalloonTip(3000, "CopyTrail", L.T("Не вдалося скопіювати: ", "Could not copy: ") + ex.Message, ToolTipIcon.Warning);
                 return false;
             }
+        }
+
+        /// <summary>Text and HTML for several clips. A picture file copied in Explorer goes in as the picture itself,
+        /// not as its path (except for a plain text copy).</summary>
+        static void CombineClips(List<Clip> clips, string imgDir, bool plainText, out string text, out string html, out List<byte[]> pictures)
+        {
+            var texts = new List<string>();
+            var pics = new List<byte[]>();
+            var h = new System.Text.StringBuilder();
+            void AddText(string t)
+            {
+                texts.Add(t);
+                h.Append("<p>").Append(System.Net.WebUtility.HtmlEncode(t).Replace("\r\n", "<br>").Replace("\n", "<br>")).Append("</p>");
+            }
+            foreach (var c in clips)
+            {
+                if (c.Kind == ClipKind.Image)
+                {
+                    string img = PictureTag(Path.Combine(imgDir, c.ImageFile), pics);
+                    if (img != null) h.Append(img);
+                }
+                else if (c.Kind == ClipKind.Files && !plainText)
+                {
+                    foreach (var f in c.Text.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string img = PictureTag(f, pics);
+                        if (img != null) h.Append(img); else AddText(f);
+                    }
+                }
+                else if (c.Kind == ClipKind.Text && !string.IsNullOrEmpty(c.Html))
+                {
+                    texts.Add(c.Text);
+                    h.Append("<div>").Append(EditorForm.Fragment(c.Html)).Append("</div>");
+                }
+                else AddText(c.Text);
+            }
+            text = string.Join("\r\n\r\n", texts);
+            html = h.ToString();
+            pictures = pics;
+        }
+
+        /// <summary>The picture inline as HTML (its bytes are added to the list), or null when the file isn't a readable picture.</summary>
+        static string PictureTag(string path, List<byte[]> pictures)
+        {
+            try
+            {
+                string mime;
+                switch (Path.GetExtension(path).ToLowerInvariant())
+                {
+                    case ".png": mime = "image/png"; break;
+                    case ".jpg": case ".jpeg": mime = "image/jpeg"; break;
+                    case ".gif": mime = "image/gif"; break;
+                    case ".webp": mime = "image/webp"; break;
+                    case ".bmp": case ".tif": case ".tiff": mime = null; break; // converted to PNG
+                    default: return null;
+                }
+                var fi = new FileInfo(path);
+                if (!fi.Exists || fi.Length == 0 || fi.Length > 30_000_000) return null;
+                byte[] data = File.ReadAllBytes(path);
+                if (mime == null)
+                    using (var src = new MemoryStream(data))
+                    using (var img = Image.FromStream(src))
+                    using (var png = new MemoryStream())
+                    {
+                        img.Save(png, ImageFormat.Png);
+                        data = png.ToArray();
+                        mime = "image/png";
+                    }
+                pictures.Add(data);
+                return "<p><img src=\"data:" + mime + ";base64," + Convert.ToBase64String(data) + "\"></p>";
+            }
+            catch { return null; }
         }
 
         /// <summary>Wraps an HTML fragment in the CF_HTML header with byte offsets (UTF-8).</summary>
