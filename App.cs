@@ -528,11 +528,27 @@ namespace Pasteboard
                     foreach (var c in clips) if (Store.History.Contains(c)) Store.MoveToEnd(c);
                     return true;
                 }
-                CombineClips(clips, Store.ImgDir, plainText, out string text, out string html);
+                CombineClips(clips, Store.ImgDir, plainText, out string text, out string html, out List<byte[]> pictures);
                 var d = new DataObject();
                 if (text.Length > 0) d.SetText(text, TextDataFormat.UnicodeText);
                 if (!plainText || text.Length == 0)
                     d.SetData(HtmlFormat, new MemoryStream(BuildCfHtml(html)));
+                // Many apps ignore pictures inside HTML, so a single one also goes in as an ordinary picture (as on the Mac)
+                if (!plainText && pictures.Count == 1)
+                {
+                    try
+                    {
+                        using (var ms = new MemoryStream(pictures[0]))
+                        using (var img = Image.FromStream(ms))
+                        {
+                            var png = new MemoryStream();
+                            img.Save(png, ImageFormat.Png);
+                            d.SetData("PNG", false, png);
+                            d.SetImage(new Bitmap(img));
+                        }
+                    }
+                    catch { } // a format GDI+ can't read (WebP): the HTML still has it
+                }
                 Clipboard.SetDataObject(d, true, 10, 50);
                 foreach (var c in clips) if (Store.History.Contains(c)) Store.MoveToEnd(c);
                 return true;
@@ -546,9 +562,10 @@ namespace Pasteboard
 
         /// <summary>Text and HTML for several clips. A picture file copied in Explorer goes in as the picture itself,
         /// not as its path (except for a plain text copy).</summary>
-        static void CombineClips(List<Clip> clips, string imgDir, bool plainText, out string text, out string html)
+        static void CombineClips(List<Clip> clips, string imgDir, bool plainText, out string text, out string html, out List<byte[]> pictures)
         {
             var texts = new List<string>();
+            var pics = new List<byte[]>();
             var h = new System.Text.StringBuilder();
             void AddText(string t)
             {
@@ -559,14 +576,14 @@ namespace Pasteboard
             {
                 if (c.Kind == ClipKind.Image)
                 {
-                    string img = PictureTag(Path.Combine(imgDir, c.ImageFile));
+                    string img = PictureTag(Path.Combine(imgDir, c.ImageFile), pics);
                     if (img != null) h.Append(img);
                 }
                 else if (c.Kind == ClipKind.Files && !plainText)
                 {
                     foreach (var f in c.Text.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries))
                     {
-                        string img = PictureTag(f);
+                        string img = PictureTag(f, pics);
                         if (img != null) h.Append(img); else AddText(f);
                     }
                 }
@@ -579,10 +596,11 @@ namespace Pasteboard
             }
             text = string.Join("\r\n\r\n", texts);
             html = h.ToString();
+            pictures = pics;
         }
 
-        /// <summary>The picture inline as HTML, or null when the file isn't a readable picture.</summary>
-        static string PictureTag(string path)
+        /// <summary>The picture inline as HTML (its bytes are added to the list), or null when the file isn't a readable picture.</summary>
+        static string PictureTag(string path, List<byte[]> pictures)
         {
             try
             {
@@ -608,6 +626,7 @@ namespace Pasteboard
                         data = png.ToArray();
                         mime = "image/png";
                     }
+                pictures.Add(data);
                 return "<p><img src=\"data:" + mime + ";base64," + Convert.ToBase64String(data) + "\"></p>";
             }
             catch { return null; }

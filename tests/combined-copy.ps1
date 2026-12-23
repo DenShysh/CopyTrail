@@ -23,9 +23,9 @@ function Clip($k, $text, $image) {
 function Combine($clips, [bool]$plain) {
     $list = [Activator]::CreateInstance([Collections.Generic.List``1].MakeGenericType($clipType))
     foreach ($c in $clips) { [void]$list.GetType().GetMethod('Add').Invoke($list, [object[]]@($c)) }
-    $a = [object[]]@($list, [string]$dir, $plain, $null, $null)
+    $a = [object[]]@($list, [string]$dir, $plain, $null, $null, $null)
     [void]$combine.Invoke($null, $a)
-    return @{ text = $a[3]; html = $a[4] }
+    return @{ text = $a[3]; html = $a[4]; pictures = $a[5].Count }
 }
 $script:failed = 0
 function Check($ok, $what) { if ($ok) { "ok    $what" } else { "FAIL  $what"; $script:failed++ } }
@@ -34,6 +34,7 @@ $data = 'data:image/png;base64,' + [Convert]::ToBase64String([IO.File]::ReadAllB
 $r = Combine @((Clip 'Text' 'hello'), (Clip 'Files' $png)) $false
 Check ($r.text -eq 'hello') 'text + picture file: no path in the text'
 Check ($r.html.Contains($data) -and $r.html.Contains('<p>hello</p>')) 'text + picture file: the picture itself'
+Check ($r.pictures -eq 1) 'text + picture file: also as an ordinary picture'
 $r = Combine @((Clip 'Text' 'hello'), (Clip 'Image' '' 'shot 1.png')) $false
 Check ($r.text -eq 'hello' -and $r.html.Contains($data)) 'text + picture from history'
 $r = Combine @((Clip 'Text' 'hello'), (Clip 'Files' $bmp)) $false
@@ -41,7 +42,7 @@ Check ($r.html.Contains('data:image/png;base64,')) 'BMP becomes PNG'
 $r = Combine @((Clip 'Text' 'hello'), (Clip 'Files' "$png`r`n$txt`r`n$gone")) $false
 Check ($r.text -eq "hello`r`n`r`n$txt`r`n`r`n$gone") 'other and missing files keep their path'
 $r = Combine @((Clip 'Text' 'hello'), (Clip 'Files' $png)) $true
-Check ($r.text -eq "hello`r`n`r`n$png") 'plain text copy keeps the path'
+Check ($r.pictures -eq 0 -and $r.text -eq "hello`r`n`r`n$png") 'plain text copy keeps the path'
 
 $b.Dispose()
 Remove-Item -Recurse $dir
