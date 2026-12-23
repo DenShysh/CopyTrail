@@ -121,6 +121,13 @@ enum SelfTest {
         let rtfd = pb.data(forType: flat).flatMap { NSAttributedString(rtfd: $0, documentAttributes: nil) }
         check(rtfd?.containsAttachments(in: NSRange(location: 0, length: rtfd!.length)) == true && rtfd!.string.contains("Лінки працюють"), "text + picture file: picture for Notes and Mail")
         check(pb.data(forType: .png) == pic, "text + picture file: bare picture")
+        // TextEdit and others give RTF without HTML
+        let heavy = NSAttributedString(string: "жирний", attributes: [.font: NSFont.boldSystemFont(ofSize: 14)])
+        clip.copyTogether([Clip(kind: .text, text: heavy.string, rtf: heavy.rtf(from: NSRange(location: 0, length: heavy.length))), pictureFile])
+        let mixed = pb.data(forType: flat).flatMap { NSAttributedString(rtfd: $0, documentAttributes: nil) }
+        let at = ((mixed?.string ?? "") as NSString).range(of: "жирний").location
+        check(at != NSNotFound && (mixed?.attribute(.font, at: at, effectiveRange: nil) as? NSFont)?.fontDescriptor.symbolicTraits.contains(.bold) == true
+              && pb.string(forType: .html)?.contains("жирний") == true, "RTF text + picture file: formatting stays")
         clip.copyTogether([word, Clip(kind: .files, text: note.path)])
         check(pb.string(forType: .string) == "Лінки працюють\n\n\(note.path)" && pb.data(forType: .png) == nil, "text + another file: path as before")
         clip.copyTogether([word, pictureFile], plain: true)

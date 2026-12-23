@@ -207,11 +207,11 @@ final class Clipboard: NSObject {
                 for path in c.paths {
                     if !plain, let p = Picture(path: path) { addPicture(p) } else { addText(path) }
                 }
-            case .text where c.html.isEmpty:
+            case .text where !c.hasFormatting:
                 addText(c.text)
             case .text:
                 texts.append(c.text)
-                html += "<div>\(RichText.fragment(c.html))</div>"
+                html += c.html.isEmpty ? "<p>\(RichText.escape(c.text).replacingOccurrences(of: "\n", with: "<br>"))</p>" : "<div>\(RichText.fragment(c.html))</div>"
                 paragraph(RichText.attributed(c))
             }
         }
