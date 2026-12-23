@@ -153,6 +153,27 @@ enum SelfTest {
         let links = ["https://a.b/c", "www.site.ua", "/Users/me/a.txt", "~/Documents"], texts = ["hello", "a / b", "see https://a.b now", "и/или"]
         check(links.allSatisfy { Clip(kind: .text, text: $0).isLink } && !texts.contains { Clip(kind: .text, text: $0).isLink }, "links tab")
 
+        // ---------- readable colours ----------
+        // the worst wallpaper: white behind the dark window, black behind the light one
+        for (name, behind) in [(NSAppearance.Name.darkAqua, 1.0), (.aqua, 0.0)] {
+            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+                func over(_ c: NSColor, _ alpha: CGFloat?, _ b: [CGFloat]) -> [CGFloat] {
+                    let c = c.usingColorSpace(.sRGB)!, a = alpha ?? c.alphaComponent
+                    return zip([c.redComponent, c.greenComponent, c.blueComponent], b).map { $0 * a + $1 * (1 - a) }
+                }
+                func lum(_ c: [CGFloat]) -> CGFloat {
+                    zip(c.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }, [0.2126, 0.7152, 0.0722]).reduce(0) { $0 + $1.0 * $1.1 }
+                }
+                let b = CGFloat(behind)
+                let back = over(.windowBackgroundColor, Look.tint, [b, b, b])
+                for (what, c) in [("small", Look.secondary), ("main", NSColor.labelColor)] {
+                    let l = [lum(over(c, nil, back)), lum(back)].sorted()
+                    let ratio = (l[1] + 0.05) / (l[0] + 0.05)
+                    check(ratio >= 4.5, "\(what) text contrast \(String(format: "%.1f", ratio)):1 (\(name.rawValue))")
+                }
+            }
+        }
+
         // ---------- hotkey ----------
         check(HotKey.standard.text == "⌃⇧Space" && HotKey(HotKey.standard.serialized) == .standard, "hotkey text")
         check(HotKeyCenter.shared.register(.standard), "hotkey registers without permissions")

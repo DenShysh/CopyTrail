@@ -107,9 +107,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
 
     // ---------- layout ----------
     private func build() {
-        let back = NSVisualEffectView()
-        back.material = .popover
-        back.state = .active
+        let back = Backdrop()
         contentView = back
 
         let icon = NSImageView(image: NSApp.applicationIconImage)
@@ -117,7 +115,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         name.font = .systemFont(ofSize: 14, weight: .semibold)
         name.setContentCompressionResistancePriority(.required, for: .horizontal)
         count.font = .systemFont(ofSize: 11)
-        count.textColor = .secondaryLabelColor
+        count.textColor = Look.secondary
         count.lineBreakMode = .byTruncatingTail
         count.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
@@ -133,7 +131,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         for (b, action) in [(sort, #selector(toggleSort)), (gear, #selector(showMenu))] {
             b.isBordered = false
             b.imagePosition = .imageOnly
-            b.contentTintColor = .secondaryLabelColor
+            b.contentTintColor = Look.secondary
             b.target = self
             b.action = action
         }
@@ -168,12 +166,13 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         scroll.automaticallyAdjustsContentInsets = false
 
         empty.alignment = .center
-        empty.textColor = .secondaryLabelColor
+        empty.textColor = Look.secondary
         empty.isSelectable = false
 
-        search.placeholderString = L.t("Пошук від 2 символів", "Search (2+ characters)")
         search.controlSize = .large
         search.font = .systemFont(ofSize: 14)
+        search.placeholderAttributedString = NSAttributedString(string: L.t("Пошук від 2 символів", "Search (2+ characters)"),
+                                                                attributes: [.foregroundColor: Look.secondary, .font: NSFont.systemFont(ofSize: 14)])
         search.delegate = self
         search.focusRingType = .none
 
@@ -217,6 +216,7 @@ final class Popup: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTableView
         contentView?.layoutSubtreeIfNeeded()
         reload()
         makeFirstResponder(search)
+        (search.currentEditor() as? NSTextView)?.insertionPointColor = .labelColor
     }
 
     func hide() {
@@ -503,10 +503,10 @@ final class CardRow: NSTableRowView {
     override func drawBackground(in dirtyRect: NSRect) {
         guard isSelected || hovered else { return }
         let p = NSBezierPath(roundedRect: bounds.insetBy(dx: 8.5, dy: 2.5), xRadius: 11, yRadius: 11)
-        (isSelected ? NSColor.controlAccentColor.withAlphaComponent(0.14) : NSColor.labelColor.withAlphaComponent(0.05)).setFill()
+        (isSelected ? NSColor.controlAccentColor.withAlphaComponent(0.2) : NSColor.labelColor.withAlphaComponent(0.05)).setFill()
         p.fill()
         if isSelected {
-            NSColor.controlAccentColor.withAlphaComponent(0.55).setStroke()
+            NSColor.controlAccentColor.withAlphaComponent(0.8).setStroke()
             p.stroke()
         }
     }
@@ -519,7 +519,7 @@ final class DayCell: NSView {
         super.init(frame: .zero)
         label.stringValue = Self.title(day)
         label.font = .systemFont(ofSize: 11, weight: .semibold)
-        label.textColor = .secondaryLabelColor
+        label.textColor = Look.secondary
         addSubview(label)
     }
 
@@ -542,7 +542,7 @@ final class DayCell: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.separatorColor.setFill()
+        Look.line.setFill()
         let x = label.frame.maxX + 8
         NSRect(x: x, y: label.frame.midY, width: max(0, bounds.width - x - 18), height: 1).fill()
     }
@@ -564,12 +564,12 @@ final class ClipCell: NSView {
         main.font = .systemFont(ofSize: 13, weight: c.used ? .bold : .regular)
         meta.stringValue = c.source
         meta.font = .systemFont(ofSize: 11)
-        meta.textColor = .secondaryLabelColor
+        meta.textColor = Look.secondary
         time.stringValue = Self.format(c.time, "HH:mm")
         time.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
         ago.stringValue = Self.ago(c.time)
         ago.font = .systemFont(ofSize: 11)
-        ago.textColor = .controlAccentColor
+        ago.textColor = Look.secondary
         for l in [main, meta] {
             l.lineBreakMode = .byTruncatingTail
             l.cell?.truncatesLastVisibleLine = true
@@ -633,7 +633,7 @@ final class TileView: NSView {
         switch c.kind {
         case .image: symbol = "photo"; color = .systemGreen
         case .files: symbol = "folder"; color = .systemOrange
-        case .text: symbol = c.isLink ? "link" : "text.alignleft"; color = c.isLink ? .systemIndigo : .controlAccentColor
+        case .text: symbol = c.isLink ? "link" : "text.alignleft"; color = c.isLink ? .systemBlue : Look.secondary
         }
         super.init(frame: .zero)
         if editable { toolTip = L.t("Редагувати  (F2)", "Edit  (F2)") }
@@ -675,14 +675,14 @@ final class TileView: NSView {
             thumb.draw(in: bounds)
             NSGraphicsContext.restoreGraphicsState()
         } else {
-            color.withAlphaComponent(hovered ? 0.28 : 0.13).setFill()
+            (editable && symbol != "link" ? NSColor.labelColor : color).withAlphaComponent(hovered ? 0.24 : 0.12).setFill()
             p.fill()
             let cfg = NSImage.SymbolConfiguration(pointSize: 16, weight: .medium).applying(.init(paletteColors: [color]))
             if let img = NSImage(systemSymbolName: hovered ? "pencil" : symbol, accessibilityDescription: nil)?.withSymbolConfiguration(cfg) {
                 img.draw(in: NSRect(x: bounds.midX - img.size.width / 2, y: bounds.midY - img.size.height / 2, width: img.size.width, height: img.size.height))
             }
         }
-        NSColor.separatorColor.setStroke()
+        Look.line.setStroke()
         p.stroke()
     }
 }
@@ -703,16 +703,14 @@ final class PreviewPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = true
         level = .floating
-        let back = NSVisualEffectView()
-        back.material = .popover
-        back.state = .active
+        let back = Backdrop()
         back.wantsLayer = true
         back.layer?.cornerRadius = 12
         back.layer?.masksToBounds = true
         contentView = back
         picture.imageScaling = .scaleProportionallyDown
         caption.font = .systemFont(ofSize: 11)
-        caption.textColor = .secondaryLabelColor
+        caption.textColor = Look.secondary
         caption.lineBreakMode = .byTruncatingMiddle
         back.addSubview(picture)
         back.addSubview(caption)
